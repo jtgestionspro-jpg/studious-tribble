@@ -46,4 +46,4 @@ await writeFile(new URL('dist/public/_headers',root),['/*','  Content-Security-P
 await mkdirp('dist/server/');await mkdirp('dist/.openai/');
 await writeFile(new URL('dist/server/index.js',root),runtime);
 try{await copyFile(new URL('.openai/hosting.json',root),new URL('dist/.openai/hosting.json',root));}
-catch(e){if(e.code!=='ENOENT')throw e;await copyFile(new URL('hosting.example.json',root),new URL('dist/.openai/hosting.json',root));}
+catch(e){if(e.code!=='ENOENT')throw e;await copyFile(new URL('hosting.example.json',root),new URL('dist/.openai/hosting.json',root)).catch(e2=>{if(e2.code!=='ENOENT')throw e2;});}
