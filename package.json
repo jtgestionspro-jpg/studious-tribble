@@ -1,0 +1,18 @@
+{
+  "name": "club-des-couronnes",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node build.mjs && node --test test/*.test.mjs",
+    "build": "node build.mjs",
+    "start": "node build.mjs && node local.mjs",
+    "sim": "node build.mjs && node test/sim.mjs 100"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
+}

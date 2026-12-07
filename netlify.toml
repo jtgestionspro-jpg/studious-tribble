@@ -1,0 +1,8 @@
+# Déploiement Netlify : site statique + une fonction pour l'API (/api/*), données dans Netlify Blobs.
+[build]
+  command = "node build.mjs"
+  publish = "dist/public"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
