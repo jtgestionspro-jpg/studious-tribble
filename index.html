@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1637d4">
+<title>Qui l’emporte ? · Pronos entre amis</title>
+<link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <div>
+    <div class="brand">QUI L’EMPORTE ?</div>
+    <div class="kick" id="kick">JEU DE PRONOS ENTRE AMIS · GRATUIT</div>
+    <h1 id="evname">Qui prendra <span>la couronne ?</span></h1>
+    <div class="cd" id="cd"></div>
+    <div class="herocta" id="herocta" hidden>
+      <a class="btn big3" href="#auth">C’est parti, je crée mon compte</a>
+      <button class="btn ghost big3 glass" type="button" data-demo>Essayer sans compte</button>
+    </div>
+  </div>
+  <svg class="crown" viewBox="0 0 120 100" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".55" stop-color="#e0b043"/><stop offset="1" stop-color="#94681a"/></linearGradient></defs>
+    <path d="M10 80 L18 30 L40 55 L60 12 L80 55 L102 30 L110 80 Z" fill="url(#g)" stroke="#fff3c9" stroke-width="1.5"/>
+    <rect x="10" y="78" width="100" height="12" rx="3" fill="#b9862a"/>
+    <circle cx="60" cy="12" r="6" fill="#e1000f"/><circle cx="18" cy="30" r="5" fill="#fff"/><circle cx="102" cy="30" r="5" fill="#fff"/>
+    <circle cx="40" cy="66" r="4" fill="#3d63ff"/><circle cx="60" cy="64" r="5" fill="#fff"/><circle cx="80" cy="66" r="4" fill="#e1000f"/>
+  </svg>
+</div></header>
+<p id="alert" role="status" hidden></p>
+
+<section id="lobby" class="wrap">
+  <div id="landing" hidden>
+    <div class="marq" aria-hidden="true">
+      <div class="mrow"><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span></div>
+    </div>
+    <h2 class="lt rv">Comment ça marche ?</h2>
+    <div class="how">
+      <div class="hw rv"><i>👑</i><b>Crée ta ligue</b><p>Un compte gratuit, un nom de ligue, et c’est prêt en 20 secondes.</p></div>
+      <div class="hw rv"><i>💬</i><b>Invite tes potes</b><p>Un lien WhatsApp et toute la bande est dedans. Famille, collègues, amis.</p></div>
+      <div class="hw rv"><i>⏱</i><b>Pronostique en direct</b><p>Tes choix jusqu’au chrono, puis les étapes du direct. Ça se joue à la seconde.</p></div>
+      <div class="hw rv"><i>🏆</i><b>Chambre tout le monde</b><p>Classement en direct, chat de ligue, et la couronne pour le meilleur.</p></div>
+    </div>
+    <div class="demo-lb rv">
+      <div class="dlh"><b>Le classement qui fait vibrer la soirée</b><span class="live">EN DIRECT</span></div>
+      <ol id="fakelb"></ol>
+      <p class="mute">Exemple animé, avec des joueurs fictifs.</p>
+    </div>
+    <h2 class="lt rv">Tout ce qu’il faut pour une soirée de folie</h2>
+    <div class="feat">
+      <div class="ft rv"><i>🎯</i><b>3 barèmes</b><span>Des potes, Express ou Escalier</span></div>
+      <div class="ft rv"><i>⏱</i><b>Chrono du direct</b><span>Réglé selon le programme</span></div>
+      <div class="ft rv"><i>💬</i><b>Chat de ligue</b><span>Pour chambrer en direct</span></div>
+      <div class="ft rv"><i>📅</i><b>Toute la saison</b><span>Un classement sur l’année</span></div>
+      <div class="ft rv"><i>🎉</i><b>Plein de ligues</b><span>Une par bande de potes</span></div>
+      <div class="ft rv"><i>💸</i><b>100 % gratuit</b><span>Sans argent ni pari</span></div>
+    </div>
+    <div class="cta rv"><b>Prêt à décrocher la couronne ?</b><a class="btn big3" href="#auth">Créer mon compte</a></div>
+  </div>
+  <p class="intro">Crée ton compte gratuit, lance ta ligue et envoie le code à tes amis sur WhatsApp. Pronos sur Miss France 2027 et les autres grandes soirées : cérémonies, télé-crochets, matchs. Sans argent ni lot.</p>
+  <div class="lobby">
+    <div class="panel" id="auth">
+      <div class="tabs" role="tablist" aria-label="Compte">
+        <button type="button" role="tab" id="t-signup" aria-selected="true" data-auth="signup">Créer mon compte</button>
+        <button type="button" role="tab" id="t-login" aria-selected="false" data-auth="login">Me connecter</button>
+      </div>
+      <form id="signup" autocomplete="on">
+        <div class="two">
+          <label>Prénom<input id="su-first" required maxlength="40" autocomplete="given-name"></label>
+          <label>Nom<input id="su-last" required maxlength="40" autocomplete="family-name"></label>
+        </div>
+        <label>E-mail<input id="su-email" type="email" required maxlength="120" autocomplete="email" inputmode="email"></label>
+        <label>Mot de passe<input id="su-pw" type="password" required minlength="8" maxlength="200" autocomplete="new-password" placeholder="8 caractères minimum"></label>
+        <label class="chk"><input type="checkbox" id="su-terms" required><span>J’accepte que mon prénom, mon nom et mon e-mail soient conservés pour gérer mon compte et mes ligues.</span></label>
+        <label class="chk"><input type="checkbox" id="su-optin"><span>Je veux recevoir par e-mail les nouveaux événements de Qui l’emporte ? (facultatif, désactivable).</span></label>
+        <p class="note">Dans une ligue, les autres joueurs voient seulement « Prénom N. ». Ton e-mail n’est jamais affiché.</p>
+        <button class="btn" type="submit">Créer mon compte</button>
+      </form>
+      <form id="login" autocomplete="on" hidden>
+        <label>E-mail<input id="li-email" type="email" required maxlength="120" autocomplete="username" inputmode="email"></label>
+        <label>Mot de passe<input id="li-pw" type="password" required maxlength="200" autocomplete="current-password"></label>
+        <button class="btn" type="submit">Me connecter</button>
+        <p class="note">Ton compte marche sur tous tes appareils : connecte-toi sur ton téléphone, ton ordinateur ou ta tablette, tu retrouves tes ligues et tes pronos.</p>
+      </form>
+    </div>
+    <div class="panel" id="home" hidden>
+      <h2 id="hello">Bonjour</h2>
+      <div id="myleagues"></div>
+      <form id="enter" class="row2">
+        <label>Nom de la nouvelle ligue<input id="roomName" required minlength="3" maxlength="55" placeholder="Ex. Le salon des pronos"></label>
+        <button class="btn" type="submit">Créer ma ligue</button>
+      </form>
+      <div class="or">ou</div>
+      <form id="joinf" class="row2">
+        <label>Code d’invitation<input id="code" required maxlength="18" placeholder="Code à 12 caractères" autocomplete="off"></label>
+        <button class="btn alt" id="join" type="submit">Rejoindre une ligue</button>
+      </form>
+      <details class="acct">
+        <summary>Mon compte</summary>
+        <form id="acctf">
+          <p class="note" id="acct-mail"></p>
+          <div class="two"><label>Prénom<input id="ac-first" required maxlength="40" autocomplete="given-name"></label><label>Nom<input id="ac-last" required maxlength="40" autocomplete="family-name"></label></div>
+          <label class="chk"><input type="checkbox" id="ac-optin"><span>Recevoir les nouveaux événements par e-mail</span></label>
+          <div class="acts"><button class="btn sm" type="submit">Enregistrer</button><button class="btn ghost sm" type="button" id="mydata">Télécharger mes données</button><button class="btn ghost sm" type="button" id="logout">Me déconnecter</button></div>
+        </form>
+        <form id="delf">
+          <label>Supprimer mon compte, mes pronos et mes messages<input id="del-pw" type="password" required maxlength="200" autocomplete="current-password" placeholder="Ton mot de passe pour confirmer"></label>
+          <button class="btn ghost sm danger" type="submit">Supprimer définitivement</button>
+        </form>
+      </details>
+    </div>
+    <div class="panel">
+      <h2>Essaie le jeu</h2>
+      <p>Les 31 candidates réelles de Miss France 2027, deux amis fictifs, et une soirée simulée de bout en bout. L’essai reste sur ton appareil, sans compte, et ne touche à aucune ligue.</p>
+      <button class="btn ghost" id="demo" type="button">Lancer l’essai</button>
+      <ul class="ticks"><li>Trois barèmes au choix, dont le prono des potes en 3 étapes</li><li>Classement en direct et classement de saison</li><li>Salon de discussion de la ligue</li></ul>
+    </div>
+  </div>
+</section>
+
+<div id="arena" hidden>
+<div class="wrap"><div class="lbar">
+  <div><div class="lmode" id="lmode"></div><b id="lname"></b><span class="mute" id="lme"></span></div>
+  <div class="acts"><button class="btn sm" id="share" type="button">Inviter sur WhatsApp</button><button class="btn ghost sm" id="copy" type="button">Copier le lien</button><label class="lsw" id="lswbox" hidden><span class="sr">Changer de ligue</span><select id="lswitch"></select></label><button class="btn ghost sm" id="exit" type="button">Mes ligues</button></div>
+</div></div>
+<nav class="evbar" id="evbar" aria-label="Événements de la ligue" hidden></nav>
+<div class="tick" id="tickbox" aria-hidden="true" hidden><div id="tick"></div></div>
+<main class="wrap">
+<section id="v-jouer">
+  <div class="chrono" id="chrono" role="timer" aria-live="off" hidden></div>
+  <div class="empty" id="noev" hidden></div>
+  <div class="sec" id="sec" hidden>
+    <div class="sech"><span id="sec-tag">2e CHANCE</span><b id="sec-title"></b></div>
+    <p id="sec-txt" style="margin:8px 0 12px"></p>
+    <div class="pod" id="spod"></div>
+    <div class="chips" id="schips"></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap"><button class="btn" id="sec-save" type="button">Valider</button><span id="smsg" style="font-weight:700"></span></div>
+  </div>
+  <div class="recap" id="recap" hidden>
+    <div class="rch"><p class="ask" style="margin:0">Mon prono</p><span id="rc-state"></span></div>
+    <div class="rcpod" id="rc-pod"></div>
+    <h3 id="rc-12h"></h3>
+    <div class="rc12" id="rc-12"></div>
+    <div id="rc-bon"></div>
+    <div class="rcact" id="rc-act"><button class="btn alt" id="rc-edit" type="button">Modifier mon prono</button></div>
+  </div>
+  <div id="play">
+  <div class="steps" id="steps"></div>
+  <div id="st2" hidden>
+    <p class="ask" id="st2-ask"></p>
+    <div class="tools"><input id="q" type="search" autocomplete="off"><button class="pill" id="mode" type="button" aria-pressed="false">Vue grille</button><button class="pill" id="mine" type="button" aria-pressed="false">Mes choix</button></div>
+    <a class="ph" id="photos" target="_blank" rel="noopener" style="display:inline-block;margin:-4px 0 10px" hidden></a>
+    <div class="tray" id="tray"></div>
+    <div id="runbox"><div class="runway" id="run"></div><div class="rnav"><button class="back" id="rprev" type="button" aria-label="Précédent">‹</button><span id="rcount"></span><button class="back" id="rnext" type="button" aria-label="Suivant">›</button></div></div>
+    <div class="grid" id="g-play" hidden></div>
+  </div>
+  <div id="st3" hidden>
+    <p class="ask">Ton podium</p>
+    <p class="mute" style="margin:-6px 0 12px">Touche une place, puis un de tes choix.</p>
+    <div class="pod" id="pod"></div>
+    <div class="chips" id="chips"></div>
+    <div id="bonbox"><p class="ask" style="margin-top:28px">Les paris bonus</p>
+    <p class="mute" style="margin:-6px 0 12px">Facultatif, mais ça peut tout changer au classement.</p>
+    <div class="bons" id="bon"></div></div>
+  </div>
+  <div id="stq" hidden>
+    <p class="ask">Tes pronos</p>
+    <p class="mute" style="margin:-6px 0 12px">Une réponse par question. Les points sont indiqués à droite.</p>
+    <div class="bons" id="qlist"></div>
+  </div>
+  <div class="act" id="act"><button class="back" id="prev" type="button" aria-label="Étape précédente">←</button><div class="prog" id="prog"></div><button class="btn" id="next" type="button">Suivant</button></div>
+  <p class="mute" id="play-intro" style="margin-top:12px"></p>
+  </div>
+</section>
+
+<section id="v-soiree" hidden>
+  <h2>La soirée en direct</h2>
+  <p class="mute">Ce qui t'attend samedi, et les petits jeux pendant l'émission.</p>
+  <h3>Au programme</h3>
+  <ol class="tl">
+    <li><b>21h10 · Les 31 Miss entrent en scène</b><span>Cette année, les portraits des candidates sont plus personnels.</span></li>
+    <li><b>Les tableaux « Les Miss et la mode »</b><span>Années 70 (robes orange et vertes), XVIIIe siècle (corsets et tons poudrés), années 2000 (sportswear). Une surprise est annoncée avec une personnalité connue.</span></li>
+    <li><b>Les costumes régionaux</b><span>Un des moments les plus attendus, encore plus mis en avant cette année.</span></li>
+    <li class="hot"><b>L'annonce des 12 demi-finalistes</b><span>Elles ont été choisies en secret quelques jours avant par un jury de présélection, pas par le public. L'an dernier, l'annonce est tombée vers 23h30. Juste après, l'étape suivante du jeu s'ouvre.</span></li>
+    <li class="hot"><b>Discours des 12 et vote des téléspectateurs</b><span>Les 12 prennent la parole, puis le vote par téléphone et SMS s'ouvre. Public et jury comptent chacun pour moitié.</span></li>
+    <li class="hot"><b>Le top 5</b><span>Les 5 meilleures notes (public + jury) passent en finale. L'an dernier, c'était juste après minuit.</span></li>
+    <li class="hot"><b>Le sacre</b><span>Public et jury classent chacun les 5 finalistes, on additionne, et en cas d'égalité c'est le public qui tranche. Les dauphines tombent de la 4e à la 1re… puis Miss France 2027.</span></li>
+  </ol>
+  <h3 style="margin-top:26px">Le jury des potes</h3>
+  <p class="mute" id="vote-sub" style="margin:0"></p>
+  <div id="votes"></div>
+</section>
+
+<section id="v-classement" hidden>
+  <h2>Le classement</h2>
+  <div class="seg" id="seg" hidden><button class="pill" type="button" data-season="0">Cet événement</button><button class="pill" type="button" data-season="1">Saison</button></div>
+  <p class="mute" id="lb-sub"></p>
+  <div id="podium"></div>
+  <div class="res" id="res"></div>
+  <ol class="lb" id="lb"></ol>
+</section>
+
+<section id="v-salon" hidden>
+  <div class="chat">
+    <div class="chat-h"><div><b>Le chat de la ligue</b><span class="mute" id="chat-sub">Visible seulement par les membres</span></div><span class="live" aria-hidden="true">EN DIRECT</span></div>
+    <div class="chat-l" id="posts" role="log" aria-live="polite" aria-label="Messages de la ligue"></div>
+    <button type="button" class="chat-new" id="chat-new" hidden>Nouveaux messages ↓</button>
+    <form class="chat-f" id="postForm">
+      <div class="emo" aria-label="Émojis rapides"><button type="button" data-emo="👑">👑</button><button type="button" data-emo="🔥">🔥</button><button type="button" data-emo="😂">😂</button><button type="button" data-emo="👏">👏</button><button type="button" data-emo="😱">😱</button><button type="button" data-emo="❤️">❤️</button><span class="mute" id="mcount"></span></div>
+      <div class="chat-in"><label class="sr" for="message">Ton message</label><textarea id="message" maxlength="400" required rows="1" placeholder="Écris un message…" enterkeyhint="send"></textarea><button class="send" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button></div>
+    </form>
+  </div>
+  <p class="mute" style="margin-top:8px">Touche un de tes messages pour le retirer. L’organisateur peut retirer n’importe quel message.</p>
+</section>
+
+<section id="v-regles" hidden>
+  <h2>Comment on gagne</h2>
+  <div id="rules-dyn"></div>
+  <div id="rules-mf">
+  <h3 style="margin-top:26px">Le vrai règlement Miss France, en 4 étapes</h3>
+  <ol class="tl">
+    <li><b>Avant la soirée : la présélection</b><span>Un jury de présélection, différent du jury télé, rencontre chaque Miss en entretien, puis vote en secret pour ses 12 préférées. Seuls le patron de Miss France et l'huissier connaissent le résultat.</span></li>
+    <li><b>Pendant le direct : les 31 défilent</b><span>Mais seules les 12 déjà choisies peuvent encore gagner. Les autres le découvrent en même temps que nous.</span></li>
+    <li><b>Des 12 aux 5 : moitié public, moitié jury</b><span>Le public vote par téléphone et SMS, le jury de personnalités note de son côté, et on additionne.</span></li>
+    <li><b>Des 5 à la couronne</b><span>Chacun, public et jury, classe les 5 de la 1re à la 5e place. On additionne les deux classements. En cas d'égalité, c'est le public qui l'emporte.</span></li>
+  </ol>
+  <p class="mute">Les 31 candidates sont identifiées par leur nom et leur région, d’après la <a href="https://tf1pro.com/sites/default/files/pdf/2026-11/LISTE%20MISS%20FRANCE%202027.pdf" target="_blank" rel="noopener noreferrer">liste officielle publiée par TF1</a>.</p>
+  </div>
+  <h3 style="margin-top:26px">La saison et la ligue</h3>
+  <p style="margin:0">Chaque événement de la ligue a son propre classement. Dans Classement, l'onglet Saison additionne les points de tous les événements. Une ligue compte jusqu’à 50 joueurs. Les pronos des autres restent secrets jusqu’à la clôture. Le jeu est gratuit : ni argent, ni mise, ni lot.</p>
+</section>
+
+<section id="v-admin" hidden>
+  <h2>Régie</h2>
+  <p class="mute">Toi seul vois cet onglet. Ce que tu touches ici s'affiche chez tous les membres de la ligue.</p>
+  <h3>Les événements de la ligue</h3>
+  <div class="evl" id="evl"></div>
+  <div id="tplsbox">
+  <h3>Ajouter un événement</h3>
+  <p class="mute" style="margin:0">Choisis un modèle, puis remplis les participants ou les questions. C'est toi qui saisis les noms.</p>
+  <div class="tpls" id="tpls"></div>
+  </div>
+  <form class="ed" id="ed" hidden>
+    <label>Nom de l'événement<input id="ed-name" maxlength="60" placeholder="Ex. César 2027"></label>
+    <label>Sous-titre<input id="ed-kick" maxlength="80" placeholder="Ex. VENDREDI 26 FÉV. · 21H · CANAL+"></label>
+    <div class="two">
+      <label>Fin des choix (ex. 5 min avant l’annonce des qualifiés)<input id="ed-lock" type="datetime-local" required></label>
+      <label id="ed-scopebox" hidden>Publier pour<select id="ed-scope"><option value="league">Ma ligue seulement</option><option value="global">⭐ Toutes les ligues (catalogue officiel)</option></select></label>
+      <label id="ed-fbox">Type de jeu<select id="ed-format"><option value="sel">Sélection + podium (concours, télé-crochet)</option><option value="q">Questions (cérémonie, match, paris libres)</option></select></label>
+    </div>
+    <div id="ed-sel">
+      <div class="two" id="ed-nk">
+        <label>1er tour : combien sont gardés<input id="ed-n" type="number" min="2" max="59" value="10"></label>
+        <label>2e tour : combien sont gardés, puis classés de 1 à ce nombre<input id="ed-k" type="number" min="1" max="10" value="3"></label>
+      </div>
+      <label style="margin-top:12px">Barème<select id="ed-bareme"><option value="potes">Le prono des potes (3 étapes)</option><option value="express">Express (tout avant le direct)</option><option value="escalier">Escalier et 2e chance (expert)</option></select></label>
+      <label class="chk" style="margin-top:12px" id="ed-secbox"><input id="ed-second" type="checkbox" checked> Proposer une 2e chance après l'annonce des qualifiés</label>
+      <label style="margin-top:12px" id="ed-cbox">Participants, un par ligne : Nom | précision (facultatif)<textarea id="ed-cands" placeholder="Nom du participant | pays, équipe ou région"></textarea></label>
+    </div>
+    <div id="ed-q" hidden>
+      <label>Questions : une ligne « Question | points », puis une ligne « - réponse » par choix<textarea id="ed-qs" placeholder="Meilleur film | 3&#10;- Premier nommé&#10;- Deuxième nommé"></textarea></label>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="ed-save" type="submit">Enregistrer l'événement</button><button class="btn ghost" id="ed-cancel" type="button">Annuler</button><span id="ed-msg" style="font-weight:700"></span></div>
+  </form>
+
+  <div class="clubnote" id="clubnote" hidden></div>
+  <div class="chronoadm" id="chronoadm"></div>
+  <div id="resbox">
+  <h3 style="margin-top:28px">Résultats de <span id="adm-ev"></span></h3>
+  <div class="tours" id="tours"></div>
+  <div class="remote" id="remote">
+    <div class="rhead"><span id="r-step"></span><b id="r-title"></b><p id="r-hint"></p></div>
+    <div class="rfoot"><button class="btn ghost sm" id="r-undo" type="button">↶ Annuler le dernier</button><span id="r-msg"></span></div>
+    <div id="r-grid"></div>
+  </div>
+  <details class="manual"><summary>Saisie manuelle et réglages</summary>
+  <h3>Étape du jeu</h3>
+  <div class="phases" id="phases"></div>
+  <div id="man-sel">
+  <h3><span id="a12h"></span> <span id="a12" style="color:var(--red)"></span></h3>
+  <div class="grid" id="g-adm"></div>
+  <h3>Le podium</h3>
+  <p class="mute" style="margin:0">Remplis au fur et à mesure des annonces.</p>
+  <div class="aslots" id="s-adm"></div>
+  <div id="b-admbox"><h3>Les paris bonus</h3>
+  <div class="aslots" id="b-adm"></div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center"><button class="btn" id="save-res" type="button">Envoyer les résultats</button><button class="btn ghost" id="clear-res" type="button">Tout effacer</button></div>
+  </div>
+  <p id="amsg" style="font-weight:700"></p>
+  </details>
+  </div>
+</section>
+</main>
+
+<nav class="nav"><div>
+  <a href="#jouer" data-tab="jouer"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.6 6.7 19.4l1.1-6L3.4 9.3l6-.8z"/></svg>Prono</a>
+  <a href="#soiree" data-tab="soiree" id="tab-soiree"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2l4 4 4-4M7 11l2 2-2 2"/></svg>Soirée</a>
+  <a href="#classement" data-tab="classement"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/></svg>Classement</a>
+  <a href="#salon" data-tab="salon"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat<span class="nbadge" id="unread" hidden></span></a>
+  <a href="#regles" data-tab="regles"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>Règles</a>
+  <a href="#admin" data-tab="admin" id="tab-admin" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Régie</a>
+</div></nav>
+</div>
+<footer>Jeu indépendant et gratuit, sans affiliation avec TF1, la Société Miss France ni les organisateurs ou diffuseurs des autres événements.</footer>
+</body>
+</html>

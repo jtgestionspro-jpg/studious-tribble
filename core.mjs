@@ -1,0 +1,227 @@
+// Règles du serveur, indépendantes du stockage : comptes, ligues, permissions, clôtures, résultats, salon.
+// Le Worker les branche sur D1 (api.mjs) ; l'essai local les branche sur une mémoire (memory.mjs).
+import {MF,CATALOG,LIMITS,resolve,checkDef,checkCfg,hasRes,checkPick,checkResults,leaderboard,season,isLocked,secOpen} from './game.mjs';
+export const fail=(status,message)=>Object.assign(Error(message),{status});
+const clean=(x,max)=>typeof x==='string'?x.normalize('NFKC').replace(/[\x00-\x1f\x7f]/g,'').trim().replace(/\s+/g,' ').slice(0,max):'';
+const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>x.toString(16).padStart(2,'0')).join('');
+export const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const uuid=()=>crypto.randomUUID();
+const normEmail=x=>{const e=typeof x==='string'?x.trim().normalize('NFKC'):'';return e.length<=120&&/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(e)?e:'';};
+const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;};
+/** Mot de passe : PBKDF2-SHA-256, 100 000 itérations (maximum accepté par les Workers). */
+export async function pbkdf(pw,salt){
+ const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},k,256);
+ return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+
+/**
+ * store : objet asynchrone (voir memory.mjs pour l'interface complète).
+ * Renvoie exec(method, action, body, token) → {status, data}.
+ */
+/** Pseudo-ligue qui porte le catalogue du site : ses événements apparaissent dans toutes les ligues. */
+export const GLOBAL='__global__';
+const MF_GLOBAL={id:'g-mf2027',league:GLOBAL,ref:MF.id,def:null,bareme:'potes',lockAt:MF.lockAt,phase:'open',results:{},rev:0,pos:0,created:0};
+const KEEP_DONE=60*864e5;
+
+/** opts.owners : e-mails des personnes qui gèrent le catalogue du site (variable OWNER_EMAILS). */
+export function createCore(store,clock=()=>Date.now(),opts={}){
+ const owners=new Set((opts.owners||[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean));
+ const isOwner=acc=>!!acc&&owners.has(acc.emailkey);
+ let seeded=false;
+ /** Événements du catalogue, avec Miss France 2027 publié d'office. */
+ async function globals(now){
+  if(!seeded){seeded=true;if(now<MF.endAt&&!await store.event(GLOBAL,MF_GLOBAL.id))await store.putEvent({...MF_GLOBAL,created:now},null);}
+  return store.events(GLOBAL);
+ }
+ async function account(token){
+  if(!/^[0-9a-f]{64}$/.test(token||''))throw fail(401,'Connecte-toi d’abord à ton compte.');
+  const a=await store.accountBySession(await hash(token));if(!a)throw fail(401,'Ta session a expiré : reconnecte-toi.');return a;
+ }
+ async function member(acc,league){
+  const m=typeof league==='string'&&league.length<=60?await store.memberOf(acc.id,league):null;
+  if(!m)throw fail(403,'Tu ne fais pas partie de cette ligue.');return m;
+ }
+ // Pseudo affiché dans la ligue : « Prénom N. », numéroté en cas de doublon.
+ async function join(acc,league,role,max){
+  const base=acc.first+' '+acc.last[0].toLocaleUpperCase('fr')+'.';
+  const full=(acc.first+' '+acc.last).slice(0,40),names=[base,...Array.from({length:8},(_,i)=>base+' '+(i+2)),full,...Array.from({length:60},(_,i)=>full+' '+(i+2))];
+  for(const nick0 of names){
+   const nick=nick0,m={id:uuid(),league,account:acc.id,tokenhash:'acct:'+uuid(),nick,nickkey:nick.toLocaleLowerCase('fr'),role,created:clock()};
+   if(role==='admin')return m;
+   if(await store.addMember(m,max))return m;
+   if(await store.memberOf(acc.id,league))return null;
+   if((await store.members(league)).length>=max)throw fail(409,'La ligue est complète ('+max+' joueurs).');
+  }
+  throw fail(409,'Trop de joueurs portent déjà ce nom dans la ligue.');
+ }
+ async function session(acc,now){const t=hex(32);await store.addSession(await hash(t),acc.id,now);return t;}
+ const admin=m=>{if(m.role!=='admin')throw fail(403,'Réservé à la personne qui organise la ligue.');};
+ async function event(m,id){
+  let row=typeof id==='string'&&id.length<=60?await store.event(m.league,id):null;
+  if(!row&&typeof id==='string'&&id.length<=60)row=await store.event(GLOBAL,id);
+  const ev=row&&resolve(row);
+  if(!ev)throw fail(404,'Événement introuvable dans cette ligue.');return {row,ev,global:row.league===GLOBAL};
+ }
+ /** Un événement de ligue se gère par l'organisateur de la ligue ; un événement du catalogue, par le site. */
+ function manage(m,acc,global){
+  if(global){if(!isOwner(acc))throw fail(403,'Cet événement est géré par l’équipe de l’appli pour toutes les ligues.');}
+  else admin(m);
+ }
+ async function state(m,now,acc){
+  const [league,own,glob,members,entries,votes,posts]=await Promise.all([store.league(m.league),store.events(m.league),globals(now),store.members(m.league),store.entries(m.league),store.votes(m.league),store.posts(m.league,60)]);
+  // Catalogue : les événements en cours et ceux terminés depuis moins de 60 jours (sauf doublon d'une ligue de la bêta).
+  const ownRefs=new Set(own.map(r=>r.ref).filter(Boolean));
+  const rows=[...glob.filter(r=>!(r.ref&&ownRefs.has(r.ref))&&(r.phase!=='done'||r.lockAt>now-KEEP_DONE)),...own];
+  const evs=rows.map(resolve).filter(Boolean).sort((a,b)=>a.lockAt-b.lockAt);
+  const E=new Map(entries.map(e=>[e.member+'|'+e.event,e.data]));
+  const boards=evs.map(ev=>({ev,rows:leaderboard(ev,members.map(x=>({id:x.id,nick:x.nick,data:E.get(x.id+'|'+ev.id)||null})))}));
+  const tally={},mine={};
+  for(const v of votes){const ev=evs.find(e=>e.id===v.event);if(!ev?.votes)continue;
+   for(const [k] of ev.votes){const c=v.data?.[k];if(!ev.by[c])continue;const t=(tally[ev.id]??={})[k]??={};t[c]=(t[c]||0)+1;}
+   if(v.member===m.id)mine[ev.id]=v.data;}
+  return {now,league:{id:league.id,name:league.name,invite:league.invite},me:{id:m.id,nick:m.nick,role:m.role,owner:isOwner(acc)},players:members.length,
+   events:rows.filter(r=>evs.some(e=>e.id===r.id)).map(r=>({id:r.id,ref:r.ref||null,def:r.def,bareme:r.bareme,lockAt:r.lockAt,phase:r.phase,results:r.results,rev:r.rev,pos:r.pos,global:r.league===GLOBAL})),
+   mine:Object.fromEntries(evs.map(ev=>[ev.id,E.get(m.id+'|'+ev.id)||null])),
+   // Les pronos des autres restent secrets jusqu'à la clôture de l'événement.
+   boards:Object.fromEntries(boards.map(({ev,rows})=>[ev.id,rows.map(r=>({id:r.id,nick:r.nick,ready:r.ready,pts:r.pts,parts:r.parts,rank:r.rank,miss:r.miss,hits:r.hits,perfect:!!r.perfect,data:r.id===m.id||isLocked(ev,now)?r.data:null}))])),
+   season:season(boards),votes:{tally,mine},posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()};
+ }
+ return async function exec(method,action,body={},token=''){
+  try{
+   const now=clock();
+   if(method==='GET'&&action==='health'){await store.league('');return {status:200,data:{status:'ok'}};}
+   if(method==='POST'&&action==='signup'){
+    const email=normEmail(body.email),first=clean(body.first,40),last=clean(body.last,40),pw=typeof body.password==='string'?body.password:'';
+    if(!email)throw fail(400,'Vérifie ton adresse e-mail.');
+    if(!first||!last)throw fail(400,'Indique ton prénom et ton nom.');
+    if(pw.length<8||pw.length>200)throw fail(400,'Choisis un mot de passe d’au moins 8 caractères.');
+    if(body.terms!==true)throw fail(400,'Accepte les conditions pour créer ton compte.');
+    const salt=hex(16),acc={id:uuid(),email,emailkey:email.toLowerCase(),first,last,pwhash:await pbkdf(pw,salt),salt,optin:body.optin===true?1:0,terms_at:now,created:now};
+    if(!await store.createAccount(acc))throw fail(409,'Un compte existe déjà avec cet e-mail : connecte-toi.');
+    return {status:201,data:{token:await session(acc,now)}};
+   }
+   if(method==='POST'&&action==='login'){
+    const email=normEmail(body.email),pw=typeof body.password==='string'?body.password.slice(0,200):'';
+    const acc=email?await store.accountByEmail(email.toLowerCase()):null;
+    const got=await pbkdf(pw,acc?.salt||'0'.repeat(32));
+    if(!acc||!same(got,acc.pwhash))throw fail(401,'E-mail ou mot de passe incorrect.');
+    return {status:200,data:{token:await session(acc,now)}};
+   }
+   const acc=await account(token);
+   if(method==='POST'&&action==='logout'){await store.deleteSession(await hash(token));return {status:200,data:{out:true}};}
+   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await store.leaguesOf(acc.id)}};
+   if(method==='POST'&&action==='account'){
+    const first=body.first===undefined?acc.first:clean(body.first,40),last=body.last===undefined?acc.last:clean(body.last,40);
+    if(!first||!last)throw fail(400,'Indique ton prénom et ton nom.');
+    await store.updateAccount(acc.id,{first,last,optin:body.optin===undefined?acc.optin:body.optin===true?1:0});
+    return {status:200,data:{saved:true}};
+   }
+   if(method==='DELETE'&&action==='account'){
+    const pw=typeof body.password==='string'?body.password.slice(0,200):'';
+    if(!same(await pbkdf(pw,acc.salt),acc.pwhash))throw fail(403,'Mot de passe incorrect.');
+    // Une ligue ne reste jamais sans organisateur : le rôle passe au plus ancien membre.
+    for(const l of await store.leaguesOf(acc.id))if(l.role==='admin')await store.promoteOldest(l.id,acc.id);
+    await store.deleteAccount(acc.id);return {status:200,data:{removed:true}};
+   }
+   if(method==='POST'&&action==='create'){
+    const name=clean(body.name,55);if(name.length<3)throw fail(400,'Donne un nom à ta ligue.');
+    const league=uuid();
+    // Les événements du catalogue (Miss France en tête) apparaissent d'office : la ligue démarre sans événement à elle.
+    await globals(now);
+    await store.createLeague({id:league,invite:hex(6).toUpperCase(),name,created:now},await join(acc,league,'admin'),[]);
+    return {status:201,data:{league}};
+   }
+   if(method==='POST'&&action==='join'){
+    const code=typeof body.code==='string'?body.code.replace(/[\s-]/g,'').toUpperCase():'';
+    if(!/^[A-F0-9]{12}$/.test(code))throw fail(400,'Vérifie le code d’invitation.');
+    const l=await store.leagueByInvite(code);if(!l)throw fail(404,'Ligue introuvable.');
+    const m=await join(acc,l.id,'player',LIMITS.members);
+    return {status:m?201:200,data:{league:l.id}};
+   }
+   // Rattache à ce compte une place de ligue de l'ancienne version (jeton gardé sur l'appareil).
+   if(method==='POST'&&action==='claim'){
+    const t=typeof body.legacy==='string'&&/^[0-9a-f]{64}$/.test(body.legacy)?body.legacy:'';
+    const old=t?await store.memberByToken(await hash(t)):null;
+    if(!old||old.account||!await store.claimMember(old.id,acc.id,old.league))throw fail(409,'Cette place ne peut pas être rattachée.');
+    return {status:200,data:{league:old.league}};
+   }
+   const m=await member(acc,body.league);
+   // Chat : seulement les messages récents, pour un rafraîchissement rapide et léger.
+   if(method==='GET'&&action==='chat'){
+    const posts=await store.posts(m.league,60);
+    return {status:200,data:{now,posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()}};
+   }
+   if(method==='GET'&&action==='state')return {status:200,data:await state(m,now,acc)};
+   if(method==='POST'&&action==='pick'){
+    const {ev}=await event(m,body.event),kind=body.kind==='second'?'second':'pre';
+    const old=await store.entry(m.id,ev.id,m.league);
+    if(kind==='second'&&!secOpen(ev))throw fail(409,'Cette étape est fermée.');
+    const data=checkPick(ev,kind,body.data,old,now);
+    if(!await store.putEntry(m.id,ev.id,data,now,kind==='second'?{phase:'second'}:{phase:'open',lockAfter:now},m.league))throw fail(409,'L’étape vient de fermer.');
+    return {status:200,data:{saved:true}};
+   }
+   if(method==='POST'&&action==='vote'){
+    const {ev}=await event(m,body.event);
+    if(!ev.votes||!ev.votes.some(v=>v[0]===body.key))throw fail(400,'Vote inconnu.');
+    if(!isLocked(ev,now)&&m.role!=='admin')throw fail(409,'Les votes ouvrent au début du direct.');
+    const cur={...(await store.vote(m.id,ev.id,m.league)||{})};
+    if(body.cand==='')delete cur[body.key];else if(ev.by[body.cand])cur[body.key]=body.cand;else throw fail(400,'Candidate inconnue.');
+    await store.putVote(m.id,ev.id,cur,m.league);return {status:200,data:{saved:true}};
+   }
+   if(method==='POST'&&action==='event'){
+    const lockAt=body.lockAt===undefined?undefined:Number(body.lockAt);
+    if(lockAt!==undefined&&(!Number.isSafeInteger(lockAt)||lockAt<Date.parse('2020-01-01')))throw fail(400,'Date de clôture invalide.');
+    const bareme=body.bareme;
+    if(body.id){
+     const {row,ev,global}=await event(m,body.id),next={...row};manage(m,acc,global);
+     if(body.def!==undefined){if(row.ref)throw fail(400,'Cet événement du catalogue ne se modifie pas.');next.def=checkDef(body.def);}
+     if(body.cfg!==undefined){
+      if(!row.ref)throw fail(400,'Règle les tours dans la définition de l’événement.');
+      const c=checkCfg(CATALOG[row.ref],body.cfg);
+      if((c.n!==ev.n||c.k!==ev.k)&&(row.phase!=='open'||hasRes(ev)))throw fail(409,'Les tours ne se changent plus une fois la soirée commencée.');
+      next.def=c;
+     }
+     if(bareme!==undefined)next.bareme=bareme;if(lockAt!==undefined)next.lockAt=lockAt;
+     if(!resolve(next))throw fail(400,'Événement invalide.');
+     next.rev=row.rev+1;if(!await store.putEvent(next,row.rev))throw fail(409,'L’événement a changé, recharge la ligue.');
+     return {status:200,data:{saved:true,id:ev.id}};
+    }
+    const global=body.scope==='global';manage(m,acc,global);
+    const where=global?GLOBAL:m.league,max=global?LIMITS.events*20:LIMITS.events;
+    const rows=await store.events(where);if(rows.length>=max)throw fail(409,max+' événements maximum : supprime un ancien d’abord.');
+    const ref=body.ref===MF.id&&!rows.some(r=>r.ref===MF.id)?MF.id:null;
+    const row={id:(global?'g-':'')+uuid(),league:where,ref,def:ref?null:checkDef(body.def),bareme:bareme||'potes',lockAt:lockAt??(ref?MF.lockAt:now+7*864e5),phase:'open',results:{},rev:0,pos:Math.max(-1,...rows.map(r=>r.pos))+1,created:now};
+    if(!resolve(row))throw fail(400,'Événement invalide.');
+    await store.putEvent(row,null);return {status:201,data:{saved:true,id:row.id}};
+   }
+   if(method==='DELETE'&&action==='event'){
+    const {row,ev,global}=await event(m,body.event);manage(m,acc,global);
+    if(row.id===MF_GLOBAL.id)throw fail(400,'Miss France 2027 reste au catalogue.');
+    await store.deleteEvent(row.league,ev.id);return {status:200,data:{removed:true}};
+   }
+   if(method==='POST'&&action==='results'){
+    const {row,ev,global}=await event(m,body.event),phase=body.phase??row.phase;manage(m,acc,global);
+    const results=checkResults(ev,body.results??row.results,phase);
+    if(Number(body.rev)!==row.rev)throw fail(409,'La régie a changé entre-temps : recharge avant de continuer.');
+    if(!await store.putEvent({...row,phase,results,rev:row.rev+1},row.rev))throw fail(409,'La régie a changé entre-temps : recharge avant de continuer.');
+    return {status:200,data:{saved:true,rev:row.rev+1}};
+   }
+   if(method==='POST'&&action==='post'){
+    const t=typeof body.message==='string'?body.message.trim().replace(/[\x00-\x08\x0b-\x1f\x7f]/g,''):'';
+    if(!t||t.length>400)throw fail(400,'Ton message doit faire 1 à 400 caractères.');
+    if(!await store.addPost({id:uuid(),league:m.league,member:m.id,body:t,created:now},1000,300))throw fail(429,'Doucement ! Attends une seconde avant le message suivant.');
+    return {status:201,data:{sent:true}};
+   }
+   if(method==='DELETE'&&action==='post'){
+    if(typeof body.id!=='string'||body.id.length>60)throw fail(400,'Message invalide.');
+    if(!await store.removePost(body.id,m.league,m.id,m.role==='admin'))throw fail(404,'Message introuvable.');
+    return {status:200,data:{removed:true}};
+   }
+   throw fail(404,'Action introuvable.');
+  }catch(e){
+   if(e.status)return {status:e.status,data:{error:e.message}};
+   console.error(e);return {status:500,data:{error:'Le serveur n’a pas pu traiter la demande. Réessaie.'}};
+  }
+ };
+}

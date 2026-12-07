@@ -1,0 +1,741 @@
+import {MF,BAR,TEMPLATES,resolve,maxPts,stair,stairV,rp,V1,V2,isLocked,secOpen,hasRes,slug} from './game.mjs';
+import {createCore} from './core.mjs';
+import {memoryStore} from './memory.mjs';
+
+/* ---------- Outils ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HUES=['#002395','#e1000f','#3d63ff','#b8860b','#0b1640','#c2185b'];
+const blank=k=>Array.from({length:k},()=>'');
+const ini=n=>String(n||'?').trim().split(/[\s-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return HUES[h%HUES.length];};
+const av=(name,key)=>'<span class="av" style="background:'+hue(key||name)+'">'+esc(ini(name))+'</span>';
+const pad=n=>String(n).padStart(2,'0');
+const toLocal=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());};
+const fmtDate=ms=>new Date(ms).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+const fmtShort=ms=>new Date(ms).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+// Session du compte sur cet appareil. Les places de l'ancienne version (sans compte) sont rattachées à la connexion.
+const KEY='couronnes.session.v1',OLD='couronnes.rooms.2027',LAST='couronnes.last';
+const store={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}};
+let session=/^[0-9a-f]{64}$/.test(store.get(KEY)||'')?store.get(KEY):'';
+let me=null;
+
+const S={token:'',lid:'',demo:null,bots:[],data:null,clientBase:0,view:null,draft:{qual:[],rank:[],bonus:{},ans:{}},dirty:false,editing:false,step:1,slot:0,q:'',onlyMine:false,mode:'run',
+ adm:null,admDirty:false,sec:{rank:[],slot:0,dirty:false},season:false,ed:null,delAsk:null,busy:0,job:0,cur:'jouer'};
+const now=()=>S.data?S.data.now+Math.max(0,Date.now()-S.clientBase):Date.now();
+let alertTimer;
+function say(t='',bad=false,keep=false){const a=$('#alert');a.textContent=t;a.hidden=!t;a.classList.toggle('bad',bad);clearTimeout(alertTimer);if(t)alertTimer=setTimeout(()=>{a.hidden=true;},keep?12000:5000);}
+
+/* ---------- Échanges avec le serveur (ou l'essai local) ---------- */
+async function call(method,action,body){
+ if(S.demo){const r=await S.demo(method,action,body||{},S.token);if(r.status>=400)throw Object.assign(Error(r.data.error),{status:r.status});return r.data;}
+ const q=method==='GET'&&body?.league?'?league='+encodeURIComponent(body.league):'';if(method==='GET')body=null;
+ const r=await fetch('/api/'+action+q,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(S.token?{Authorization:'Bearer '+S.token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ let d;try{d=await r.json();}catch{throw Error('Le jeu est momentanément indisponible.');}
+ if(!r.ok)throw Object.assign(Error(d.error||'Le serveur ne répond pas.'),{status:r.status});return d;
+}
+async function refresh(){
+ if(!S.token)return;const seq=S.job;
+ const d=await call('GET','state',{league:S.lid});if(seq!==S.job)return;
+ const before=E()?.id;S.data=d;S.clientBase=Date.now();
+ if(!events().some(e=>e.id===S.view))S.view=null;
+ if(E()?.id!==before){S.step=1;S.editing=false;S.sec={rank:[],slot:0,dirty:false};S.admDirty=false;}
+ if(!S.dirty)loadDraft();if(!S.admDirty)loadAdm();
+ render();
+}
+/** Envoie une action puis recharge la ligue. Renvoie true si tout s'est bien passé. */
+async function act(method,action,body,ok){
+ if(S.busy)return false;S.busy++;
+ try{await call(method,action,{...body,league:S.lid});await refresh();if(ok)say(ok);return true;}
+ catch(e){say(e.message,true);if(e.status===409)await refresh().catch(()=>{});return false;}
+ finally{S.busy--;}
+}
+
+/* ---------- Événements ---------- */
+const events=()=>S.data?S.data.events.map(r=>{const e=resolve(r);if(e)e.global=!!r.global;return e;}).filter(Boolean).sort((a,b)=>a.lockAt-b.lockAt):[];
+function E(){const l=events();return l.find(e=>e.id===S.view)||l.find(e=>e.phase!=='done')||l[l.length-1]||null;}
+const isSel=(ev=E())=>ev?.format==='sel';
+const isAdmin=()=>S.data?.me.role==='admin';
+const isOwner=()=>!!S.data?.me.owner;
+/** Un événement du catalogue se gère par le site ; un événement de ligue, par son organisateur. */
+const canManage=(ev=E())=>!!ev&&(ev.global?isOwner():isAdmin());
+const canAdmin=()=>isAdmin()||isOwner();
+const nm=(id,ev=E())=>ev?.by?.[id]?.[2]||'?';
+const label=(id,ev=E())=>ev.by[id]?ev.by[id][2]+(ev.by[id][1]?' ('+ev.by[id][1]+')':''):'—';
+const first=(id,ev=E())=>nm(id,ev).split(' ')[0];
+const mine=(ev=E())=>ev?S.data.mine[ev.id]:null;
+const board=(ev=E())=>ev?S.data.boards[ev.id]||[]:[];
+const locked=(ev=E())=>!ev||isLocked(ev,now());
+const secShown=()=>isSel()&&E().second&&(secOpen(E())||(E().results.qual.length===E().n&&locked()));
+const canEdit=()=>!!E()&&!locked();
+function loadDraft(){
+ const ev=E();if(!ev)return;const p=mine(ev);
+ S.draft={qual:[...(p?.qual||[])],rank:isSel(ev)?Array.from({length:ev.k},(_,i)=>(p?.rank||[])[i]||''):[],bonus:{...(p?.bonus||{})},ans:{...(p?.ans||{})}};
+ S.dirty=false;if(!p)S.editing=true;S.slot=Math.max(0,S.draft.rank.findIndex(x=>!x));
+}
+function loadAdm(){const ev=E();if(!ev||!isSel(ev)){S.adm=null;return;}const r=ev.results;S.adm={qual:[...r.qual],rank:Array.from({length:ev.k},(_,i)=>r.rank[i]||''),bonus:{...r.bonus}};}
+function setView(id){S.view=id;$('#r-msg').textContent='';$('#amsg').textContent='';S.step=1;S.editing=false;S.sec={rank:[],slot:0,dirty:false};S.admDirty=false;S.q='';$('#q').value='';S.onlyMine=false;loadDraft();loadAdm();route();render();}
+
+/* ---------- En-tête et ligue ---------- */
+function renderHead(){
+ const ev=E(),l=events();
+ $('#herocta').hidden=!!S.data||!!me;document.body.classList.toggle('land',!S.data&&!me);
+ if(!S.data){$('#kick').textContent='LE JEU DE PRONOS ENTRE POTES · GRATUIT';
+  $('#evname').innerHTML=me?'Bonjour '+esc(me.account.first)+' ! <span>Prêt à jouer ?</span>':'Tes pronos.<br>Tes potes.<br><span>Ta couronne.</span>';
+  const d=MF.lockAt-Date.now();$('#cd').innerHTML=d>0?'<b>'+Math.floor(d/864e5)+'<small>jours</small></b><b>'+Math.floor(d%864e5/36e5)+'<small>heures</small></b><b>'+Math.floor(d%36e5/6e4)+'<small>min</small></b><b>'+Math.floor(d%6e4/1e3)+'<small>sec</small></b><span class="cdl">avant Miss France 2027</span>':'';
+  return;}
+ $('#lmode').textContent=S.demo?'ESSAI LOCAL · RÉSULTATS FICTIFS':'LIGUE SUR INVITATION · '+S.data.players+' joueur'+(S.data.players>1?'s':'');
+ $('#lname').textContent=S.data.league.name;$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
+ $('#share').hidden=$('#copy').hidden=!!S.demo;
+ if(!ev){$('#kick').textContent=S.data.league.name.toUpperCase();$('#evname').textContent='Pas encore d’événement';$('#cd').innerHTML='';}
+ else{
+  $('#kick').textContent=ev.kick||('PRONOS JUSQU’AU '+fmtDate(ev.lockAt).toUpperCase());
+  const m=ev.name.match(/^(.*?)\s*(\d{4})$/);$('#evname').innerHTML=m&&m[1]?esc(m[1])+' <span>'+esc(m[2])+'</span>':esc(ev.name);
+  document.title=ev.name+' · Qui l’emporte ?';
+ }
+ const bar=$('#evbar');bar.hidden=l.length<2;
+ bar.innerHTML=l.map(e=>{const star=e.global?'⭐ ':'',tag=e.phase==='done'?'terminé':locked(e)?'en cours':'ouvert';return '<button type="button" data-ev="'+esc(e.id)+'" aria-pressed="'+(e.id===ev?.id)+'">'+star+esc(e.name)+'<small>'+tag+'</small></button>';}).join('');
+ const tb=$('#tickbox');tb.hidden=!ev?.facts;
+ if(ev?.facts&&tb.dataset.ev!==ev.id){tb.dataset.ev=ev.id;const t=ev.facts.map(f=>'<em>LE SAVIEZ-VOUS</em>'+esc(f)).join('');$('#tick').innerHTML=t+t;}
+ $('#tab-soiree').hidden=!ev?.votes;$('#rules-mf').hidden=ev?.ref!==MF.id;$('#tab-admin').hidden=!canAdmin();
+ cd();renderChrono();renderSwitch();
+}
+/** Sélecteur pour passer d'une ligue à l'autre sans revenir à l'accueil. */
+function renderSwitch(){
+ const box=$('#lswbox'),l=me?.leagues||[];box.hidden=!!S.demo||l.length<2;if(box.hidden)return;
+ $('#lswitch').innerHTML=l.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===S.lid?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+}
+const clock2=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+pad(m):m)+':'+pad(x);};
+const hhmm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+/** Chrono des choix : visible dans les 6 dernières heures, à la seconde près. */
+function renderChrono(){
+ const ev=E(),box=$('#chrono');if(!box)return;
+ if(!ev||ev.phase!=='open'){box.hidden=true;return;}
+ const d=ev.lockAt-now();if(d<=0||d>6*36e5){box.hidden=true;return;}
+ const what=isSel(ev)?'tes '+ev.n:'tes réponses',done=!!mine(ev);
+ box.hidden=false;box.classList.toggle('hot',d<10*60e3);
+ box.innerHTML='<span class="ic" aria-hidden="true">⏱</span><div><small>'+(done?'Tu peux encore changer '+what:'Valide '+what)+' jusqu’à '+hhmm(ev.lockAt)+'</small><b>'+clock2(d)+'</b></div>'+(done?'<span class="ok">✓ validé</span>':'');
+}
+function cd(){
+ const ev=E();if(!ev){$('#cd').innerHTML='';return;}
+ const d=ev.lockAt-now();
+ if(d<=0||ev.phase!=='open'){$('#cd').innerHTML='<b>'+(ev.phase==='done'?'Terminé':'C’est parti !')+'</b>';return;}
+ if(d<36e5){$('#cd').innerHTML='<b>'+clock2(d)+'<small>avant la fin des choix</small></b>';return;}
+ const j=Math.floor(d/864e5),h=Math.floor(d%864e5/36e5),m=Math.floor(d%36e5/6e4);
+ $('#cd').innerHTML='<b>'+j+'<small>jours</small></b><b>'+h+'<small>heures</small></b><b>'+m+'<small>min</small></b>';
+}
+
+/* ---------- Mon prono ---------- */
+const stepNames=()=>isSel()?(E().pre?['Tes '+E().n,'Ton podium']:['Tes '+E().n]):['Tes pronos'];
+const lastStep=()=>stepNames().length;
+function renderSteps(){
+ const ev=E(),names=stepNames(),d=S.draft;if(S.step>names.length)S.step=names.length;
+ $('#steps').hidden=names.length<2;
+ $('#steps').innerHTML=names.map((n,i)=>{const k=i+1,done=isSel()?(k===1?d.qual.length===ev.n:d.rank.every(Boolean)):ev.qs.every(q=>d.ans[q.id]);
+  return '<button type="button" data-step="'+k+'" aria-current="'+(S.step===k?'step':'false')+'" class="'+(done?'done':'')+'">'+k+' · '+esc(n)+'</button>';}).join('');
+ $('#st2').hidden=!(isSel()&&S.step===1);$('#st3').hidden=!(isSel()&&S.step===2);$('#stq').hidden=isSel();
+}
+function slide([id,reg,name,f],k,n,dis,ev){
+ const sel=S.draft.qual.includes(id),fi=f||'',age=(fi.match(/^(\d+) ans, /)||[])[1],txt=fi.replace(/^\d+ ans, /,'');
+ return '<article class="sl'+(sel?' sel':'')+'" data-slide="'+esc(id)+'" style="--h:'+hue(id)+'"><div class="stage"><span class="mono">'+esc(ini(name))+'</span><span class="sash">'+esc(((ev.sash||'')+(reg||name)).toUpperCase())+'</span>'+(sel?'<span class="badge">✓ Dans tes '+ev.n+'</span>':'')+'<span class="num">'+(k+1)+' / '+n+'</span></div>'+
+  '<div class="info"><h3>'+esc(name)+'</h3><div class="meta">'+(age?age+' ans · ':'')+esc(reg||'')+'</div>'+(txt?'<p>'+esc(txt.charAt(0).toUpperCase()+txt.slice(1))+'</p>':'')+
+  '<div class="sbtn"><button type="button" class="btn'+(sel?' ghost':'')+'" data-pick="'+esc(id)+'"'+(dis?' disabled':'')+'>'+(sel?'Retirer':'Je qualifie')+'</button></div>'+(ev.link?'<a class="ph" href="'+esc(ev.link)+'" target="_blank" rel="noopener">Voir sa photo officielle ↗</a>':'')+'</div></article>';
+}
+function curIdx(){const r=$('#run'),s=r.querySelector('.sl');return s?Math.round(r.scrollLeft/(s.offsetWidth+12)):0;}
+function updCount(){const n=$('#run').querySelectorAll('.sl').length;$('#rcount').textContent=n?Math.min(curIdx()+1,n)+' / '+n:'';}
+function goSlide(i){const r=$('#run'),s=r.querySelectorAll('.sl');if(!s.length)return;i=Math.max(0,Math.min(s.length-1,i));r.scrollTo({left:i*(s[0].offsetWidth+12),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+function renderGrid(){
+ const ev=E();if(!isSel(ev))return;
+ const dis=!canEdit(),q=S.q.toLowerCase(),grid=S.mode==='grid',d=S.draft;
+ $('#st2-ask').textContent=ev.ask;$('#q').placeholder=ev.search;
+ const ph=$('#photos');ph.hidden=!ev.link;if(ev.link){ph.href=ev.link;ph.textContent=ev.linkTxt;}
+ const list=ev.cands.filter(c=>(!S.onlyMine||d.qual.includes(c[0]))&&(!q||((c[1]||'')+' '+c[2]).toLowerCase().includes(q)));
+ $('#runbox').hidden=grid;$('#g-play').hidden=!grid;$('#mode').textContent=grid?'Vue défilé':'Vue grille';
+ if(grid)$('#g-play').innerHTML=list.length?list.map(([id,reg,name,f])=>'<button type="button" class="card" data-pick="'+esc(id)+'" aria-pressed="'+d.qual.includes(id)+'"'+(dis?' disabled':'')+'>'+av(name,id)+'<span><b>'+esc(name)+'</b><small>'+esc(reg||'')+'</small>'+(f?'<i>'+esc(f)+'</i>':'')+'</span><span class="ck">'+(d.qual.includes(id)?'✓':'')+'</span></button>').join(''):'<div class="empty">Personne ne correspond.</div>';
+ else{const r=$('#run'),sl=r.scrollLeft;r.innerHTML=list.length?list.map((c,k)=>slide(c,k,list.length,dis,ev)).join(''):'<div class="empty" style="flex:1">Personne ne correspond.</div>';r.scrollLeft=sl;updCount();}
+ $('#tray').innerHTML=d.qual.length?d.qual.map(id=>'<button type="button" data-jump="'+esc(id)+'" aria-label="'+esc(nm(id,ev))+'">'+av(nm(id,ev),id)+'</button>').join(''):'<span class="mute">Tes choix apparaîtront ici.</span>';
+ $('#mine').setAttribute('aria-pressed',String(S.onlyMine));
+}
+function renderPod(){
+ const ev=E();if(!isSel(ev)||!ev.pre)return;
+ const dis=!canEdit(),t5=S.draft.rank;
+ $('#pod').innerHTML=ev.slots.map((s,i)=>{const id=t5[i];return '<button type="button" class="slot'+(i===S.slot&&!dis?' on':'')+(id?' full':'')+'" data-slot="'+i+'"'+(dis?' disabled':'')+'><span class="n">'+(i===0?'♛':i+1)+'</span><span><span>'+esc(s)+'</span><b>'+(id?esc(nm(id,ev)):'À choisir')+'</b></span>'+(id&&!dis?'<span class="mute">✕</span>':'<span></span>')+'</button>';}).join('');
+ $('#chips').innerHTML=dis?'':S.draft.qual.map(id=>'<button type="button" class="chip'+(t5.includes(id)?' used':'')+'" data-chip="'+esc(id)+'">'+av(nm(id,ev),id)+esc(nm(id,ev))+'</button>').join('');
+ $('#bonbox').hidden=!ev.bonus.length;
+ $('#bon').innerHTML=ev.bonus.map(([k,t,v])=>'<label class="bon"><b>'+esc(t)+'<em>+'+v+' pts</em></b><select data-bonus="'+k+'"'+(dis?' disabled':'')+'>'+opts(S.draft.bonus?.[k],ev)+'</select></label>').join('');
+}
+function opts(sel,ev=E()){return '<option value="">— Je passe —</option>'+[...ev.cands].sort((a,b)=>(a[1]||a[2]).localeCompare(b[1]||b[2],'fr')).map(c=>'<option value="'+esc(c[0])+'"'+(sel===c[0]?' selected':'')+'>'+(c[1]?esc(c[1])+' · ':'')+esc(c[2])+'</option>').join('');}
+function renderQs(){
+ const ev=E();if(isSel(ev))return;const dis=!canEdit();
+ $('#qlist').innerHTML=ev.qs.map(q=>'<div class="bon"><b>'+esc(q.t)+'<em>+'+q.pts+' pt'+(q.pts>1?'s':'')+'</em></b><div class="opts">'+q.o.map(([oid,t])=>'<button type="button" class="pill" data-ans="'+esc(q.id)+'|'+esc(oid)+'" aria-pressed="'+(S.draft.ans[q.id]===oid)+'"'+(dis?' disabled':'')+'>'+esc(t)+'</button>').join('')+'</div></div>').join('');
+}
+function renderSec(){
+ const box=$('#sec');box.hidden=!secShown();if(box.hidden)return;
+ const ev=E(),r=ev.results,ed=secOpen(ev),p=mine(ev),pt=ev.bareme==='potes';
+ if(!S.sec.dirty){S.sec.rank=Array.from({length:ev.k},(_,i)=>(p?.second||[])[i]||'');const n=S.sec.rank.findIndex(x=>!x);S.sec.slot=n<0?0:n;}
+ const lost=(p?.rank||[]).filter(x=>x&&!r.qual.includes(x)).length;
+ $('#sec-tag').textContent=pt?'ÉTAPE 2':'2e CHANCE';
+ $('#sec-title').textContent=ed?'Les '+ev.n+' sont tombés !':pt?'Finalistes enregistrés':'2e chance fermée';
+ $('#sec-txt').textContent=pt?(ed?'Choisis tes '+ev.k+' finalistes parmi les vrais '+ev.qual+', directement dans l’ordre. Chaque finaliste trouvé rapporte 2 pts s’il était dans ta liste de départ, 1 sinon, puis '+Array.from({length:ev.k},(_,i)=>rp(i)).join(', ')+' pts pour chaque place exacte. Ça ferme à l’annonce des finalistes.':'C’est fermé. Ta liste est enregistrée, place au suspense.')
+  :ed?(lost?'Aïe, '+lost+(lost>1?' noms de ton podium sont éliminés. ':' nom de ton podium est éliminé. '):'')+'Refais ton podium avec les vrais '+ev.qual+'. Ça rapporte moitié moins que ton prono d’avant, et on garde ton meilleur des deux.':'Tes deux podiums sont enregistrés, on garde le meilleur.';
+ const t5=S.sec.rank;
+ $('#spod').innerHTML=ev.slots.map((sl,i)=>{const id=t5[i];return '<button type="button" class="slot'+(ed&&i===S.sec.slot?' on':'')+(id?' full':'')+'" data-sslot="'+i+'"'+(ed?'':' disabled')+'><span class="n">'+(i===0?'♛':i+1)+'</span><span><span>'+esc(sl)+'</span><b>'+(id?esc(nm(id,ev)):'À choisir')+'</b></span><span></span></button>';}).join('');
+ $('#schips').innerHTML=ed?r.qual.map(id=>'<button type="button" class="chip'+(t5.includes(id)?' used':'')+'" data-schip="'+esc(id)+'">'+av(nm(id,ev),id)+esc(nm(id,ev))+'</button>').join(''):'';
+ const sv=$('#sec-save'),done=!S.sec.dirty&&!!p?.second;sv.hidden=!ed;sv.disabled=t5.filter(Boolean).length!==ev.k||done;
+ sv.textContent=done?(pt?'Finalistes validés ✓':'2e chance validée ✓'):(pt?'Valider mes finalistes':'Valider ma 2e chance');
+}
+function renderRecap(){
+ const ev=E(),p=mine(ev),show=!!p&&!S.dirty&&!S.editing&&(p.qual?.length||p.ans);
+ $('#recap').hidden=!show;$('#play').hidden=!!show;if(!show)return;
+ const lk=locked();$('#rc-state').className=lk?'lock':'';$('#rc-state').textContent=lk?'Figé 🔒':'Modifiable jusqu’au '+fmtDate(ev.lockAt);
+ if(isSel(ev)){
+  const arr=ev.pre?(p.rank||[]):(p.second||[]);
+  $('#rc-pod').innerHTML=arr.map((id,i)=>id?'<div class="rcrow"><em>'+(i===0?'♛':i+1)+'</em>'+av(nm(id,ev),id)+'<span><small>'+esc(ev.slots[i]||'')+'</small><b>'+esc(nm(id,ev))+'</b></span></div>':'').join('');
+  $('#rc-12h').hidden=false;$('#rc-12h').textContent='Mes '+ev.n+' '+ev.qual;
+  $('#rc-12').innerHTML=(p.qual||[]).map(id=>'<div>'+av(nm(id,ev),id)+esc(first(id,ev))+'</div>').join('');
+  const bon=ev.bonus.filter(([k])=>p.bonus?.[k]);
+  $('#rc-bon').innerHTML=bon.length?'<div class="rcb">'+bon.map(([k,t,v])=>'<div><b>'+esc(t)+'</b> : '+esc(nm(p.bonus[k],ev))+' <span class="mute">(+'+v+')</span></div>').join('')+'</div>':'';
+ }else{
+  $('#rc-pod').innerHTML='';$('#rc-12h').hidden=true;$('#rc-12').innerHTML='';
+  $('#rc-bon').innerHTML='<div class="rcb">'+ev.qs.map(q=>{const o=q.o.find(x=>x[0]===p.ans?.[q.id]);return '<div><b>'+esc(q.t)+'</b> : '+(o?esc(o[1]):'<span class="mute">pas répondu</span>')+' <span class="mute">(+'+q.pts+')</span></div>';}).join('')+'</div>';
+ }
+ $('#rc-act').hidden=lk;
+}
+const draftOk=()=>{const ev=E(),d=S.draft;return isSel(ev)?d.qual.length===ev.n&&(!ev.pre||d.rank.every(Boolean)):ev.qs.every(q=>d.ans[q.id]);};
+function renderBar(){
+ const ev=E(),d=S.draft,p=$('#prog'),nx=$('#next'),L=lastStep();
+ $('#act').hidden=locked();$('#prev').style.visibility=S.step>1?'visible':'hidden';
+ if(S.step<L){const n=d.qual.length;p.innerHTML=n+' / '+ev.n+'<small>'+(n<ev.n?'Encore '+(ev.n-n)+' à choisir':'Parfait, c’est complet')+'</small>';nx.textContent='Suivant';nx.disabled=n!==ev.n;return;}
+ const saved=!S.dirty&&mine(ev),cnt=isSel(ev)?(ev.pre?d.rank.filter(Boolean).length+' / '+ev.k:d.qual.length+' / '+ev.n):ev.qs.filter(q=>d.ans[q.id]).length+' / '+ev.qs.length;
+ p.innerHTML=(saved?'Prono enregistré ✓':cnt)+'<small>'+(saved?'Modifiable jusqu’à la clôture':'Plus qu’à valider')+'</small>';
+ nx.textContent=saved?'C’est validé':'Valider';nx.disabled=!canEdit()||!draftOk()||!!saved;
+}
+function renderPlay(){
+ const ev=E();$('#noev').hidden=!!ev;
+ if(!ev){$('#noev').textContent=isAdmin()?'Ta ligue n’a pas encore d’événement. Ajoutes-en un dans la Régie.':'L’organisateur n’a pas encore ajouté d’événement.';['#sec','#recap','#play'].forEach(s=>$(s).hidden=true);return;}
+ $('#play-intro').textContent=locked()&&!mine(ev)?'Les pronos sont fermés pour cet événement. Direction le classement !':'';
+ renderSec();
+ if(locked()&&!mine(ev)){$('#recap').hidden=true;$('#play').hidden=false;['#steps','#st2','#st3','#stq','#act'].forEach(s=>$(s).hidden=true);return;}
+ renderSteps();renderGrid();renderPod();renderQs();renderBar();renderRecap();
+}
+
+/* ---------- Classement ---------- */
+function renderBoard(){
+ const many=events().length>1;$('#seg').hidden=!many;if(!many)S.season=false;
+ document.querySelectorAll('[data-season]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.season===+S.season)));
+ if(S.season||!E()){
+  const {events:n,rows}=S.data.season;
+  $('#lb-sub').textContent=n?'Cumul de '+n+' événement'+(n>1?'s':'')+' avec résultats · '+rows.length+' joueur'+(rows.length>1?'s':''):'Aucun résultat pour l’instant : la saison démarre au premier direct.';
+  $('#podium').innerHTML=rows.length?'<div class="podium">'+rows.slice(0,3).map((x,i)=>'<div class="p'+(i+1)+'">'+av(x.nick,x.id)+'<b>'+esc(x.nick)+'</b><span class="blk">'+x.pts+'</span></div>').join('')+'</div>':'';
+  $('#res').innerHTML='<b>Événements comptés</b><ol>'+(events().filter(hasRes).map(e=>'<li>'+esc(e.name)+(e.phase==='done'?'':' <span class="mute">· en cours</span>')+'</li>').join('')||'<li class="mute">aucun</li>')+'</ol>';
+  $('#lb').innerHTML=rows.map(x=>'<li class="row"><div class="top"><span class="rk">'+x.rank+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+'</div><div class="sub">'+x.n+' événement'+(x.n>1?'s':'')+(x.wins?' · '+x.wins+' victoire'+(x.wins>1?'s':''):'')+'</div></div><span class="pts">'+x.pts+'<small>pts</small></span></div></li>').join('');
+  return;
+ }
+ const ev=E(),r=ev.results,res=hasRes(ev),rows=board(ev);
+ const ready=rows.filter(x=>x.ready).length;
+ $('#lb-sub').textContent=ready+' prono'+(ready>1?'s':'')+' sur '+rows.length+' joueur'+(rows.length>1?'s':'')+' · '+ev.name+(res?' · en direct':' · on attend le show');
+ $('#podium').innerHTML=res&&ready?'<div class="podium">'+rows.filter(x=>x.ready).slice(0,3).map((x,i)=>'<div class="p'+(i+1)+'">'+av(x.nick,x.id)+'<b>'+esc(x.nick)+'</b><span class="blk">'+x.pts+'</span></div>').join('')+'</div>':'';
+ if(isSel(ev))$('#res').innerHTML=res?'<b>Le vrai podium</b> <span class="mute">· '+r.qual.length+'/'+ev.n+' '+esc(ev.qual)+' annoncés</span><ol>'+ev.slots.map((sl,i)=>'<li>'+esc(sl)+' : '+(r.rank[i]?'<b>'+esc(label(r.rank[i]))+'</b>':'<span class="mute">suspense…</span>')+'</li>').join('')+'</ol>':'<b>Pas encore de résultats</b><div class="mute">Les points tombent pendant le direct, au fil des annonces.</div>';
+ else $('#res').innerHTML=res?'<b>Les résultats</b><ol>'+ev.qs.map(q=>{const o=q.o.find(x=>x[0]===r.ans[q.id]);return '<li>'+esc(q.t)+' : '+(o?'<b>'+esc(o[1])+'</b>':'<span class="mute">suspense…</span>')+'</li>';}).join('')+'</ol>':'<b>Pas encore de résultats</b><div class="mute">Les points tombent au fil des annonces.</div>';
+ $('#lb').innerHTML=rows.map(x=>{
+  let sub,det='';
+  if(!x.ready)sub='Pas encore de prono';
+  else if(res)sub=x.parts.filter((y,j)=>j===0||y[1]).map(y=>esc(y[0])+' '+y[1]+' pts').join(' · ')+(x.perfect?' · PODIUM PARFAIT':'')+(isSel(ev)&&x.miss?' · avait '+esc(ev.win)+' ♛':'');
+  else sub=x.data?'Prono validé':'Prono secret jusqu’à la clôture';
+  if(x.data&&locked(ev)){
+   if(isSel(ev)){
+    const pod=ev.pre?(x.data.rank||[]):[];
+    det='<details><summary>Voir son prono</summary>'+pod.map((id,j)=>'<div>'+(j===0?'♛ ':(j+1)+'. ')+esc(label(id,ev))+'</div>').join('')+((x.data.second||[]).some(Boolean)?'<div style="margin-top:6px"><b>'+(ev.pre?'2e chance':'Finalistes')+' :</b> '+x.data.second.map((id,j)=>(j===0?'♛ ':(j+1)+'. ')+esc(first(id,ev))).join(' · ')+'</div>':'')+'<div class="mute" style="margin-top:4px">'+esc(ev.qual)+' : '+(x.data.qual||[]).map(id=>esc(first(id,ev))).join(', ')+'</div></details>';
+   }else det='<details><summary>Voir son prono</summary>'+ev.qs.map(q=>{const o=q.o.find(z=>z[0]===x.data.ans?.[q.id]);return '<div>'+esc(q.t)+' : '+(o?esc(o[1]):'—')+'</div>';}).join('')+'</details>';
+  }
+  return '<li class="row"><div class="top"><span class="rk">'+(res&&x.ready?x.rank:'')+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===S.data.me.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+sub+'</div></div><span class="pts">'+(res&&x.ready?x.pts+'<small>pts</small>':'')+'</span></div>'+det+'</li>';
+ }).join('');
+}
+
+/* ---------- Règles ---------- */
+function renderRules(){
+ const ev=E();if(!ev){$('#rules-dyn').innerHTML='<p>Les règles s’affichent dès qu’un événement est ajouté à la ligue.</p>';return;}
+ const card=(v,t)=>'<div class="rule"><b>'+v+'</b>'+t+'</div>',W=esc(ev.qual||''),when=esc(fmtDate(ev.lockAt));let h='';
+ const lim=esc(hhmm(ev.lockAt));
+ if(isSel(ev)&&ev.bareme==='potes'){const RP=Array.from({length:ev.k},(_,i)=>rp(i)),sum=RP.reduce((a,b)=>a+b,0);
+  h='<h3>Le déroulé de la soirée</h3><ol class="tl flow">'+
+   '<li><b>① Avant et pendant le direct, jusqu’à '+lim+' : tes '+ev.n+'</b><span>Choisis les '+ev.n+' '+W+' que tu vois passer. Tu peux changer d’avis même pendant l’émission : un chrono s’affiche dans Mon prono. Les choix ferment à '+lim+', environ 5 minutes avant l’annonce (l’heure est fixée par l’organisateur selon le programme).</span></li>'+
+   '<li class="hot"><b>② Dès l’annonce des '+ev.n+' : tes '+ev.k+' finalistes, dans l’ordre</b><span>L’étape 2 s’ouvre toute seule dans Mon prono. Classe '+ev.k+' noms parmi les vrais '+W+', du 1er au '+ev.k+'e. Ça ferme dès que l’organisateur commence à saisir les finalistes.</span></li>'+
+   '<li><b>③ Les résultats tombent : le classement</b><span>L’organisateur saisit les finalistes puis le classement de 1 à '+ev.k+'. Les points se calculent en direct dans Classement.</span></li></ol>'+
+   '<p>L’objectif : trouver les bons noms, puis prédire le classement final.</p>'+
+  '<h3>1. Les '+ev.n+' '+W+' · jusqu’au '+when+'</h3><div class="rules">'+card('+1','par nom retrouvé parmi les '+ev.n+' officiels')+card(ev.n,'points maximum')+'</div>'+
+  '<h3>2. Les '+ev.k+' finalistes · après l’annonce des '+ev.n+'</h3><p style="margin:0">Tu choisis tes '+ev.k+' finalistes parmi les vrais '+W+', directement dans l’ordre : cette liste sert aussi pour l’étape 3. Ça ferme à l’annonce des finalistes.</p><div class="rules">'+card('+2','par finaliste trouvé qui était déjà dans ta liste de départ')+card('+1','par finaliste trouvé qui n’y était pas')+card(2*ev.k,'points maximum')+'</div>'+
+  '<h3>3. Le classement final</h3><p style="margin:0">Points uniquement si le nom est exactement à la bonne place. Une erreur de position, c’est 0 point de classement.</p><div class="rules">'+ev.slots.map((sl,i)=>card('+'+RP[i],esc(sl))).join('')+'</div>'+
+  '<h3>Bonus fidélité</h3><div class="rules">'+card('+1','par finaliste officiel qui était dans ta liste de départ, même mal placé')+card(ev.k,'points maximum')+'</div>'+
+  '<h3>Récapitulatif</h3><div class="rules">'+card(ev.n,'étape 1')+card(2*ev.k,'étape 2')+card(sum,'classement')+card(ev.k,'fidélité')+card(maxPts(ev),'points à prendre')+'</div>'+
+  '<p class="mute">En cas d’égalité, celui qui avait '+esc(ev.win)+' à la bonne place passe devant, puis celui qui a trouvé le plus de '+W+'. S’il reste une égalité, les joueurs sont ex æquo.</p>';
+ }else if(isSel(ev)&&ev.bareme==='express'){
+  h='<h3>Le déroulé</h3><ol class="tl flow"><li><b>① Jusqu’à '+lim+'</b><span>Tes '+ev.n+' '+W+' et ton podium de '+ev.k+'. Modifiable pendant le direct jusqu’au chrono.</span></li><li class="hot"><b>② Pendant le direct</b><span>Tu suis les points en direct dans Classement.</span></li></ol><p>Tout se joue avant le '+when+' : tes '+ev.n+' '+W+' et ton podium de '+ev.k+'. Pendant le direct, tu n’as plus qu’à suivre les points.</p><div class="rules">'+card('+1','par nom trouvé parmi les '+ev.n)+card('+3','par nom de ton podium qui finit dans le vrai top '+ev.k)+card('+10','si tu as '+esc(ev.win))+card(maxPts(ev),'points à prendre')+'</div><p class="mute">En cas d’égalité, celui qui avait '+esc(ev.win)+' passe devant, puis le plus de '+W+'.</p>';
+ }else if(isSel(ev)){
+  h='<h3>Le déroulé</h3><ol class="tl flow"><li><b>① Jusqu’à '+lim+'</b><span>Tes '+ev.n+' '+W+' et ton podium de '+ev.k+'.</span></li>'+(ev.second?'<li class="hot"><b>② Dès l’annonce des '+ev.n+'</b><span>La 2e chance : refais ton podium avec les vrais '+W+'.</span></li>':'')+'<li><b>'+(ev.second?'③':'②')+' Les résultats</b><span>Les points se calculent en direct.</span></li></ol>';
+  const g=[];for(let i=1;i<=ev.n;i++){const v=stairV(i,ev.n),l=g[g.length-1];if(l&&l.v===v&&i!==ev.n)l.b=i;else g.push({v,a:i,b:i});}
+  h+='<p>Tu choisis tes '+ev.n+' '+W+', puis ton podium de '+ev.k+'. Les pronos ferment le '+when+' et restent secrets jusque-là.</p>'+
+   '<h3>1. Les '+ev.n+' '+W+', en escalier</h3><p style="margin:0">Plus tu en trouves, plus chacun rapporte.</p><div class="rules">'+g.map(x=>card('+'+x.v,x.a===ev.n?'si tu les as tous ('+stair(ev.n,ev.n)+' pts au total)':x.a===x.b?'pour le '+x.a+'e trouvé':'chacun, du '+x.a+'e au '+x.b+'e trouvé')).join('')+'</div>'+
+   '<h3>2. Ton podium d’avant-soirée</h3><div class="rules">'+card('+'+V1.in,'par nom de ton podium dans le vrai top '+ev.k)+card('+'+V1.exact,'en plus s’il est à la bonne place')+card('+'+V1.miss,'en plus si tu as '+esc(ev.win))+(ev.k>=3?card('+'+V1.perfect,'podium parfait : les '+ev.k+' dans l’ordre'):'')+'</div>'+
+   (ev.second?'<h3>3. La 2e chance</h3><p style="margin:0">Une fois les '+ev.n+' annoncés, tu peux refaire ton podium avec les vrais '+W+', jusqu’à l’annonce des finalistes. Elle rapporte à peu près moitié moins (+'+V2.in+', +'+V2.exact+', +'+V2.miss+', +'+V2.perfect+'), et on garde ton meilleur score entre les deux podiums.</p>':'')+
+   (ev.bonus.length?'<h3>Les paris bonus</h3><div class="rules">'+ev.bonus.map(b=>card('+'+b[2],esc(b[1].toLowerCase()))).join('')+'</div>':'')+
+   '<p class="mute">'+maxPts(ev)+' points max. En cas d’égalité, celui qui avait '+esc(ev.win)+' dans son prono d’avant passe devant, puis celui qui a le plus de '+W+'.</p>';
+ }else h='<p>Une réponse par question avant le '+when+'. Chaque bonne réponse rapporte les points indiqués. Les pronos restent secrets jusqu’à la clôture.</p><div class="rules">'+ev.qs.map(q=>card('+'+q.pts,esc(q.t))).join('')+'</div><p class="mute">'+maxPts(ev)+' points max. En cas d’égalité, le plus de bonnes réponses passe devant.</p>';
+ if(isSel(ev))h+='<h3 style="margin-top:26px">Les barèmes au choix de l’organisateur</h3><div class="evl">'+Object.entries(BAR).map(([k,b])=>'<div class="evi'+(k===ev.bareme?' cur':'')+'"><div><b>'+esc(b.name)+(k===ev.bareme?' · celui de cet événement':'')+'</b><span class="mute">'+esc(b.tag)+' · '+maxPts(resolve({id:ev.id,ref:ev.ref,def:ev.ref?null:ev,bareme:k,lockAt:ev.lockAt}))+' pts</span><p style="margin:4px 0 0;font-size:15px">'+esc(b.desc)+'</p></div></div>').join('')+'</div>';
+ if(ev.votes)h+='<p>Pendant l’émission, vote aussi dans l’onglet Soirée pour la plus belle tenue de chaque tableau et le plus beau costume régional. Pas de points, mais la gloire.</p>';
+ $('#rules-dyn').innerHTML=h;
+}
+
+/* ---------- Salon ---------- */
+const seenKey=()=>'couronnes.seen.'+S.lid;
+const dayOf=ms=>{const d=new Date(ms),t=new Date(now());const k=x=>x.toDateString();if(k(d)===k(t))return 'Aujourd’hui';t.setDate(t.getDate()-1);if(k(d)===k(t))return 'Hier';return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});};
+const hm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+/** Pastille du nombre de messages non lus, sur l'onglet Chat. */
+function renderUnread(){
+ const posts=S.data?.posts||[],b=$('#unread');
+ if(S.cur==='salon'&&!document.hidden){const last=posts[posts.length-1];if(last)store.set(seenKey(),String(last.created));b.hidden=true;return;}
+ const seen=+(store.get(seenKey())||0),n=posts.filter(p=>p.member!==S.data.me.id&&p.created>seen).length;
+ b.hidden=!n;b.textContent=n>9?'9+':String(n);
+}
+function renderChat(){
+ const posts=S.data.posts||[],box=$('#posts');
+ const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<80,lastId=box.dataset.last||'',newLast=posts[posts.length-1]?.id||'';
+ $('#chat-sub').textContent=S.data.players+' membre'+(S.data.players>1?'s':'')+' · visible seulement par la ligue';
+ let html='',prevDay='',prev=null;
+ for(const p of posts){
+  const day=dayOf(p.created);if(day!==prevDay){html+='<div class="day"><span>'+esc(day)+'</span></div>';prevDay=day;prev=null;}
+  const me=p.member===S.data.me.id,can=me||isAdmin(),grouped=prev&&prev.member===p.member&&p.created-prev.created<5*60e3;
+  const ask=S.delAsk==='post:'+p.id;
+  html+='<div class="msg'+(me?' me':'')+(grouped?' grp':'')+'">'+(me?'':grouped?'<span class="av-sp"></span>':av(p.nick,p.member))+
+   '<div class="bub2">'+(me||grouped?'':'<b style="color:'+hue(p.member)+'">'+esc(p.nick)+'</b>')+'<p>'+esc(p.body)+'</p><time>'+hm(p.created)+'</time>'+
+   (can?'<button type="button" class="del" data-rmpost="'+esc(p.id)+'"'+(ask?'':' aria-label="Retirer ce message"')+'>'+(ask?'Retirer ? Touche encore':'×')+'</button>':'')+'</div></div>';
+  prev=p;
+ }
+ box.innerHTML=html||'<p class="empty">Aucun message pour le moment. Lance la discussion !</p>';
+ box.dataset.last=newLast;
+ const mineNew=posts[posts.length-1]?.member===S.data.me.id;
+ if(atEnd||!lastId||mineNew)box.scrollTop=box.scrollHeight;else if(newLast!==lastId)$('#chat-new').hidden=false;
+ renderUnread();
+}
+/** Récupère seulement les messages : toutes les 3 s sur l'onglet Chat, sinon toutes les 20 s. */
+async function pollChat(){
+ if(!S.data||document.hidden||S.busy)return;
+ try{const d=await call('GET','chat',{league:S.lid});const a=S.data.posts||[];
+  if(a.length!==d.posts.length||a[a.length-1]?.id!==d.posts[d.posts.length-1]?.id||a[0]?.id!==d.posts[0]?.id){S.data.posts=d.posts;if(S.cur==='salon')renderChat();else renderUnread();}}
+ catch{}
+}
+const DEMO_REPLIES=['Haha, on verra samedi 😏','Moi je mise tout sur la Normandie 👑','Pas d’accord du tout !','Trop hâte du direct 🔥','Ton podium est osé…','Je change mes 12 ce soir je crois 😂'];
+/* ---------- Soirée (votes) ---------- */
+function renderVotes(){
+ const ev=E();if(!ev?.votes)return;
+ const open=locked()||isAdmin(),mv=S.data.votes.mine[ev.id]||{},tally=S.data.votes.tally[ev.id]||{},list=[...ev.cands].sort((a,b)=>a[1].localeCompare(b[1],'fr'));
+ $('#vote-sub').textContent=open?'Pas de points ici : juste la gloire, et le plaisir de débattre. Touche ta préférée.':'Les votes ouvrent au début de l’émission.';
+ const keep=[...document.querySelectorAll('#votes .strip')].map(x=>x.scrollLeft);
+ $('#votes').innerHTML=ev.votes.map(([k,t])=>{
+  const top=Object.entries(tally[k]||{}).sort((a,b)=>b[1]-a[1]).slice(0,3),max=top[0]?top[0][1]:1;
+  return '<div class="vote"><h4>'+esc(t)+'</h4><div class="mine">'+(ev.by[mv[k]]?'Ton vote : <b>'+esc(ev.by[mv[k]][2])+'</b>':'Tu n’as pas encore voté')+'</div>'+
+   '<div class="strip">'+list.map(c=>'<button type="button" data-vote="'+k+'|'+c[0]+'" aria-pressed="'+(mv[k]===c[0])+'"'+(open?'':' disabled')+'>'+av(c[2],c[0])+esc(c[2].split(' ')[0])+'</button>').join('')+'</div>'+
+   (top.length?'<div class="bars">'+top.map(([id,n])=>'<div class="bar"><span>'+esc(ev.by[id]?.[2]||'?')+'</span><i style="width:'+Math.round(n/max*100)+'%"></i><span>'+n+'</span></div>').join('')+'</div>':'<div class="mute">Aucun vote pour l’instant.</div>')+'</div>';
+ }).join('');
+ document.querySelectorAll('#votes .strip').forEach((x,i)=>{if(keep[i])x.scrollLeft=keep[i];});
+}
+
+/* ---------- Régie ---------- */
+/** Chrono du direct : l'organisateur règle l'heure limite des choix et peut la décaler pendant l'émission. */
+function renderChronoAdm(ev){
+ const box=$('#chronoadm');if(!ev||ev.phase!=='open'){box.innerHTML=ev&&ev.phase!=='open'?'<p class="mute">Les choix sont fermés pour '+esc(ev.name)+'.</p>':'';return;}
+ const d=ev.lockAt-now(),what=isSel(ev)?'des '+ev.n+' '+esc(ev.qual):'des réponses';
+ box.innerHTML='<div class="cha"><div><span class="ic" aria-hidden="true">⏱</span><b>Chrono du direct</b><p class="mute">Fin des choix '+what+' : <b>'+esc(fmtDate(ev.lockAt))+'</b>'+(d>0?' · dans '+clock2(d):' · déjà passée')+'. Mets-la environ 5 minutes avant l’annonce, d’après le programme.</p></div>'+
+  '<div class="chrow"><input type="datetime-local" id="ch-at" value="'+toLocal(ev.lockAt)+'" aria-label="Heure de fin des choix"><button class="btn sm" type="button" data-chset>Enregistrer</button></div>'+
+  '<div class="chrow"><button class="btn ghost sm" type="button" data-chadd="-5">−5 min</button><button class="btn ghost sm" type="button" data-chadd="5">+5 min</button><button class="btn ghost sm" type="button" data-chadd="15">+15 min</button><button class="btn ghost sm danger" type="button" data-chnow>Fermer maintenant</button></div></div>';
+}
+function renderEvAdmin(){
+ const l=events();
+ $('#evl').innerHTML=(l.length?l.map(e=>'<div class="evi'+(e.id===E()?.id?' cur':'')+'"><div><b>'+esc(e.name)+'</b><span class="mute">'+(e.format==='sel'?'Sélection de '+e.n+' puis podium de '+e.k:e.qs.length+' question'+(e.qs.length>1?'s':''))+' · clôture '+esc(fmtDate(e.lockAt))+'</span>'+
+  (e.global?'<span class="star">⭐ À la une · '+(isOwner()?'catalogue officiel, toutes les ligues':'événement officiel')+'</span>':'')+
+  (e.format==='sel'&&canManage(e)?'<label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">Barème <select data-bar="'+esc(e.id)+'" style="min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">'+Object.entries(BAR).map(([k,b])=>'<option value="'+k+'"'+(k===e.bareme?' selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>':'')+'</div><div class="acts">'+
+  (e.id===E()?.id?'':'<button class="btn ghost sm" type="button" data-ev="'+esc(e.id)+'">Afficher</button>')+(canManage(e)?'<button class="btn ghost sm" type="button" data-edit="'+esc(e.id)+'">Modifier</button>'+(e.id==='g-mf2027'?'':'<button class="btn ghost sm" type="button" data-rm="'+esc(e.id)+'">'+(S.delAsk==='ev:'+e.id?'Sûr ? Retouche':'Supprimer')+'</button>'):'')+'</div></div>').join(''):'<p class="mute">Aucun événement pour l’instant.</p>')+
+  '';
+ $('#tplsbox').hidden=!isAdmin()&&!isOwner();
+ $('#tpls').innerHTML=TEMPLATES.map(t=>'<button class="tpl" type="button" data-tpl="'+t.key+'"><b>'+esc(t.label)+'</b><span>'+esc(t.hint)+'</span></button>').join('');
+}
+function openEd(ev,tpl){
+ S.ed=ev?ev.id:null;const f=ev||{format:tpl.format,n:tpl.n||10,k:tpl.k||3,second:true,bareme:'potes',lockAt:now()+7*864e5},cat=!!ev?.ref;
+ $('#ed').hidden=false;$('#ed-name').value=ev?.name||'';$('#ed-name').disabled=cat;$('#ed-kick').value=ev?.kick||'';$('#ed-kick').disabled=cat;
+ $('#ed-lock').value=toLocal(f.lockAt);$('#ed-format').value=f.format;$('#ed-fbox').hidden=!!ev;
+ $('#ed-scopebox').hidden=!!ev||!isOwner();$('#ed-scope').value=isAdmin()?'league':'global';$('#ed-scope').querySelector('[value=league]').disabled=!isAdmin();
+ $('#ed-n').value=f.n||10;$('#ed-k').value=f.k||3;$('#ed-second').checked=f.second!==false;$('#ed-bareme').value=f.bareme||'potes';
+ $('#ed-cbox').hidden=cat;$('#ed-nk').hidden=false;
+ const started=!!ev&&(ev.phase!=='open'||hasRes(ev));$('#ed-n').disabled=$('#ed-k').disabled=started&&cat;
+ $('#ed-cands').value=ev&&ev.format==='sel'&&!cat?ev.cands.map(c=>c[2]+(c[1]?' | '+c[1]:'')).join('\n'):'';
+ $('#ed-qs').value=ev&&ev.format==='q'?ev.qs.map(q=>q.t+' | '+q.pts+'\n'+q.o.map(o=>'- '+o[1]).join('\n')).join('\n\n'):(tpl?.qs||'');
+ $('#ed-msg').textContent=ev&&board(ev).some(x=>x.ready)?'Des pronos existent : changer un nom annule les choix faits sur ce nom.':'';
+ edFormat();$(cat?'#ed-lock':'#ed-name').focus();
+}
+function edFormat(){const q=$('#ed-format').value==='q';$('#ed-q').hidden=!q;$('#ed-sel').hidden=q;$('#ed-secbox').hidden=$('#ed-bareme').value!=='escalier';}
+function readEd(){
+ const old=S.ed?events().find(e=>e.id===S.ed):null,lockAt=new Date($('#ed-lock').value).getTime();
+ if(!Number.isFinite(lockAt))throw 'Choisis la date de clôture.';
+ const out={lockAt,...(S.ed?{id:S.ed}:{}),...(!S.ed&&isOwner()&&$('#ed-scope').value==='global'?{scope:'global'}:{})},format=old?old.format:$('#ed-format').value;
+ if(format==='sel')out.bareme=$('#ed-bareme').value;
+ if(old?.ref){const n=Math.round(+$('#ed-n').value),k=Math.round(+$('#ed-k').value);if(n!==old.n||k!==old.k)out.cfg={n,k};return out;}
+ const def={name:$('#ed-name').value.trim(),kick:$('#ed-kick').value.trim(),format};
+ if(def.name.length<2)throw 'Donne un nom à l’événement.';
+ if(format==='sel'){
+  const used=new Set(),seen=new Set();
+  def.cands=$('#ed-cands').value.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(x=>x[0]&&!seen.has(x[0].toLowerCase())&&seen.add(x[0].toLowerCase())).slice(0,60)
+   .map(([n,sub])=>{const o=old?.cands?.find(c=>c[2]===n);const id=o&&!used.has(o[0])?(used.add(o[0]),o[0]):slug(n,used);return [id,(sub||'').slice(0,40),n.slice(0,40),''];});
+  def.n=Math.round(+$('#ed-n').value);def.k=Math.round(+$('#ed-k').value);def.second=$('#ed-second').checked;
+  if(def.cands.length<3)throw 'Ajoute au moins 3 participants.';
+ }else{
+  const qs=[],used=new Set();let q=null;
+  $('#ed-qs').value.split('\n').forEach(l=>{l=l.trim();if(!l)return;
+   if(/^[-•*]/.test(l)){const t=l.replace(/^[-•*]\s*/,'').trim().slice(0,50);if(t&&q&&!q.o.some(o=>o[1]===t)){const prev=old?.qs?.find(x=>x.id===q.id)?.o.find(o=>o[1]===t);const id=prev&&!q.used.has(prev[0])?prev[0]:slug(t,q.used);q.used.add(id);q.o.push([id,t]);}}
+   else{const m=l.match(/^(.*?)\s*(?:\|\s*(\d+))?\s*$/),t=m[1].slice(0,90),prev=old?.qs?.find(x=>x.t===t);const id=prev&&!used.has(prev.id)?(used.add(prev.id),prev.id):slug(t,used);q={id,t,pts:Math.max(1,Math.min(50,+m[2]||1)),o:[],used:new Set()};qs.push(q);}});
+  const missing=qs.filter(x=>x.o.length<2).length;
+  if(!qs.length)throw 'Ajoute au moins une question, suivie de lignes « - réponse ».';
+  if(missing)throw missing+' question'+(missing>1?'s n’ont':' n’a')+' pas encore deux réponses : complète-les ou supprime-les.';
+  def.qs=qs.map(({used,...x})=>x);
+ }
+ out.def=def;return out;
+}
+const phaseList=ev=>ev.format==='q'?[['open','Pronos ouverts'],['show','Pronos fermés'],['done','Terminé']]:[['open','Pronos ouverts'],['show','Émission en cours'],...(ev.second?[['second',ev.bareme==='potes'?'Ouvrir l’étape 2':'Ouvrir la 2e chance'],['show2',ev.bareme==='potes'?'Fermer l’étape 2':'Fermer la 2e chance']]:[]),['done','Soirée terminée']];
+function renderAdmin(){
+ if(!canAdmin())return;renderEvAdmin();
+ const ev=E(),mine=canManage(ev);$('#resbox').hidden=!ev||!mine;$('#clubnote').hidden=!ev||mine;
+ if(ev&&!mine)$('#clubnote').innerHTML='<b>⭐ '+esc(ev.name)+' est un événement officiel.</b><p class="mute">Il est joué dans toutes les ligues. L’équipe de Qui l’emporte ? règle le chrono et saisit les résultats pour tout le monde : tu n’as rien à faire, profite de la soirée !</p>';
+ renderChronoAdm(mine?ev:null);if(!ev||!mine)return;
+ $('#adm-ev').textContent=ev.name;
+ $('#phases').innerHTML=phaseList(ev).map(([k,t])=>'<button class="btn ghost" type="button" data-phase="'+k+'" aria-pressed="'+(ev.phase===k)+'">'+t+'</button>').join('');
+ $('#man-sel').hidden=!isSel(ev);renderRemote();renderTours(ev);
+ if(!isSel(ev))return;if(!S.adm)loadAdm();
+ $('#a12h').textContent='Les '+ev.n+' '+ev.qual;$('#a12').textContent=S.adm.qual.length+' / '+ev.n;
+ $('#g-adm').innerHTML=ev.cands.map(([id,reg,name])=>'<button class="card" type="button" data-adm="'+esc(id)+'" aria-pressed="'+S.adm.qual.includes(id)+'">'+av(name,id)+'<span><b>'+esc(name)+'</b><small>'+esc(reg||'')+'</small></span><span class="ck">'+(S.adm.qual.includes(id)?'✓':'')+'</span></button>').join('');
+ $('#b-admbox').hidden=!ev.bonus.length;
+ $('#b-adm').innerHTML=ev.bonus.map(([k,t])=>'<div class="aslot"><label><b>'+esc(t)+'</b></label><select data-abonus="'+k+'">'+opts(S.adm.bonus[k],ev)+'</select></div>').join('');
+ $('#s-adm').innerHTML=ev.slots.map((sl,i)=>'<div class="aslot"><label for="a'+i+'"><b>'+esc(sl)+'</b></label><select id="a'+i+'" data-aslot="'+i+'"><option value="">—</option>'+S.adm.qual.map(id=>'<option value="'+esc(id)+'"'+(S.adm.rank[i]===id?' selected':'')+'>'+esc(nm(id,ev))+'</option>').join('')+'</select></div>').join('');
+}
+/** Récapitulatif clair des tours : qui est gardé au 1er tour (ordre d'annonce), au 2e, puis le classement. */
+function renderTours(ev){
+ const box=$('#tours');if(!isSel(ev)){box.innerHTML='';return;}
+ const r=ev.results,li=(id,tag)=>'<li><span class="tg">'+tag+'</span>'+esc(nm(id,ev))+(ev.by[id]?.[1]?' <small>'+esc(ev.by[id][1])+'</small>':'')+'</li>';
+ const col=(title,sub,items,n)=>'<section class="tour"><h4>'+title+'<em>'+sub+'</em></h4>'+(items.length?'<ol>'+items.join('')+'</ol>':'<p class="mute">Rien de saisi pour l’instant.</p>')+(items.length&&items.length<n?'<p class="mute">Encore '+(n-items.length)+' à saisir.</p>':'')+'</section>';
+ box.innerHTML='<div class="tours-h"><b>Les tours de la soirée</b><button type="button" class="btn ghost sm" data-edit="'+esc(ev.id)+'">Régler les tours</button></div><div class="tours-g">'+
+  col('1er tour',ev.n+' gardé'+(ev.n>1?'s':'')+' · ordre d’annonce',r.qual.map((id,i)=>li(id,i+1)),ev.n)+
+  col('2e tour',ev.k+' gardé'+(ev.k>1?'s':''),r.fin.map(id=>li(id,'✓')),ev.k)+
+  col('Classement final','de 1 à '+ev.k,r.rank.map((id,i)=>id?li(id,i===0?'♛':i+1):'').filter(Boolean),ev.k)+'</div>';
+}
+const order=ev=>Array.from({length:ev.k},(_,i)=>ev.k-1-i);
+function rStage(ev){const s=ev.results;if(s.qual.length<ev.n)return 1;if(s.fin.length<ev.k)return 2;if(order(ev).some(i=>!s.rank[i]))return 3;return 4;}
+function renderRemote(){
+ const ev=E(),s=ev.results;
+ if(!isSel(ev)){
+  const n=ev.qs.filter(q=>s.ans[q.id]).length;
+  $('#r-step').textContent=n===ev.qs.length?'C’EST FINI':'EN DIRECT';$('#r-title').textContent='Les bonnes réponses · '+n+'/'+ev.qs.length;
+  $('#r-hint').textContent='Touche la bonne réponse dès qu’elle tombe. Retouche pour annuler. Les pronos se ferment à la première réponse.';
+  $('#r-grid').innerHTML=ev.qs.map(q=>'<div class="rq"><h4>'+esc(q.t)+'<em>+'+q.pts+'</em></h4><div class="rgrid">'+q.o.map(([oid,t])=>{const on=s.ans[q.id]===oid;return '<button type="button" class="rb'+(on?' done crown':'')+'" data-rqa="'+esc(q.id)+'|'+esc(oid)+'">'+(on?'<i>✓</i>':'')+esc(t)+'</button>';}).join('')+'</div></div>').join('');
+  $('#r-undo').hidden=true;return;
+ }
+ $('#r-undo').hidden=false;
+ const stage=rStage(ev),nx=order(ev).find(i=>!s.rank[i]);
+ const steps={1:['ÉTAPE 1 SUR 3','Les '+ev.n+' '+ev.qual+' · '+s.qual.length+'/'+ev.n,'Touche chaque nom au moment où il est annoncé.'+(ev.bonus.length?' L’ordre compte pour les paris bonus.':'')],
+  2:['ÉTAPE 2 SUR 3','Les '+ev.k+' finalistes · '+s.fin.length+'/'+ev.k,ev.second?'L’étape des joueurs se ferme dès ta première touche ici.':'Touche les finalistes dans n’importe quel ordre.'],
+  3:['ÉTAPE 3 SUR 3','Qui est '+(nx!==undefined?ev.slots[nx].toLowerCase():'')+' ?','Les places tombent de la dernière jusqu’à la première.'],
+  4:['C’EST FINI',ev.slots[0]+' : '+(s.rank[0]?nm(s.rank[0],ev):''),'Bravo à tous ! Le classement final est en ligne.']};
+ const [a,b,c]=steps[stage];$('#r-step').textContent=a;$('#r-title').textContent=b;$('#r-hint').textContent=c;
+ const list=stage===1?[...ev.cands].sort((x,y)=>(x[1]||x[2]).localeCompare(y[1]||y[2],'fr')):stage===2?s.qual.map(id=>ev.by[id]):stage===3?s.fin.map(id=>ev.by[id]):s.rank.filter(Boolean).map(id=>ev.by[id]);
+ $('#r-grid').innerHTML='<div class="rgrid">'+list.filter(Boolean).map(([id,reg,name])=>{
+  let done=false,tag='';
+  if(stage===1){const k=s.qual.indexOf(id);done=k>=0;tag=done?String(k+1):'';}
+  if(stage===2){done=s.fin.includes(id);tag=done?'✓':'';}
+  if(stage>=3){const k=s.rank.indexOf(id);done=k>=0;tag=done?(k===0?'♛':String(k+1)):'';}
+  return '<button type="button" class="rb'+(done?' done':'')+(stage===4&&s.rank[0]===id?' crown':'')+'" data-rc="'+esc(id)+'"'+(done||stage===4?' disabled':'')+'>'+(tag?'<i>'+tag+'</i>':'')+esc(name)+'<small>'+esc(reg||'')+'</small></button>';
+ }).join('')+'</div>';
+ $('#r-undo').disabled=!s.qual.length;
+}
+async function writeResults(ev,results,phase,msg){
+ if(S.busy)return;S.busy++;
+ try{await call('POST','results',{league:S.lid,event:ev.id,results,phase,rev:ev.rev});$('#r-msg').textContent=msg||'';if(S.demo)await demoBots();await refresh();}
+ catch(e){$('#r-msg').textContent=e.message;await refresh().catch(()=>{});}
+ finally{S.busy--;}
+}
+function rTap(id){
+ const ev=E(),st=ev.results,qual=[...st.qual],fin=[...st.fin],rank=Array.from({length:ev.k},(_,i)=>st.rank[i]||''),bonus={...st.bonus},stage=rStage(ev);
+ let phase=ev.phase==='open'?'show':ev.phase,secDone=st.secDone,msg='';
+ if(stage===1){if(qual.includes(id))return;qual.push(id);bonus.first=qual[0];if(qual.length===ev.n){bonus.last=id;if(ev.second&&!secDone){phase='second';msg='Les '+ev.n+' sont là, l’étape suivante est ouverte pour les joueurs !';}else msg='Les '+ev.n+' sont là.';}else msg=nm(id,ev)+' est qualifié·e.';}
+ else if(stage===2){if(fin.includes(id))return;fin.push(id);if(!secDone){secDone=true;phase='show2';}msg=fin.length===ev.k?'Les '+ev.k+' finalistes sont là.':nm(id,ev)+' est en finale.';}
+ else if(stage===3){const sl=order(ev).find(i=>!rank[i]);if(sl===undefined||rank.includes(id))return;rank[sl]=id;if(sl===1){const last=fin.find(x=>!rank.includes(x));if(last)rank[0]=last;}
+  if(rank[0]){phase='done';msg=ev.slots[0]+' : '+nm(rank[0],ev)+' !';confetti();}else msg=nm(id,ev)+' : '+ev.slots[sl].toLowerCase()+'.';}
+ writeResults(ev,{qual,fin,rank,bonus,secDone},phase,msg);
+}
+function rUndo(){
+ const ev=E(),st=ev.results,qual=[...st.qual],fin=[...st.fin],rank=Array.from({length:ev.k},(_,i)=>st.rank[i]||''),bonus={...st.bonus};let phase=ev.phase,secDone=st.secDone;
+ const filled=rank.map((x,i)=>x?i:-1).filter(i=>i>=0);
+ if(filled.length){if(rank[0]&&rank[1]){rank[0]='';rank[1]='';}else rank[filled[0]]='';if(phase==='done')phase='show2';}
+ else if(fin.length){fin.pop();if(!fin.length&&phase==='show2'&&ev.second){secDone=false;phase='second';}}
+ else if(qual.length){const was=qual.length;qual.pop();if(was===ev.n){delete bonus.last;if(phase==='second')phase='show';}if(!qual.length)delete bonus.first;else bonus.first=qual[0];}
+ else return;
+ writeResults(ev,{qual,fin,rank,bonus,secDone},phase,'Annulé.');
+}
+
+/* ---------- Rendu et onglets ---------- */
+const views=['jouer','soiree','classement','salon','regles','admin'];
+function route(){
+ let h=location.hash.slice(1);if(!views.includes(h)||(h==='admin'&&!canAdmin())||(h==='soiree'&&!E()?.votes))h='jouer';
+ S.cur=h;views.forEach(v=>{$('#v-'+v).hidden=v!==h;const t=document.querySelector('.nav [data-tab="'+v+'"]');if(t)t.setAttribute('aria-current',v===h?'page':'false');});
+}
+function render(){
+ renderHead();if(!S.data)return;
+ renderUnread();
+ if(S.cur==='jouer')renderPlay();else if(S.cur==='soiree')renderVotes();else if(S.cur==='classement')renderBoard();else if(S.cur==='salon')renderChat();else if(S.cur==='regles')renderRules();else if(S.cur==='admin')renderAdmin();
+}
+function confetti(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const box=document.createElement('div');box.className='confetti';const cols=['#002395','#ffffff','#e1000f','#e0b043'];
+ box.innerHTML=Array.from({length:70},(_,i)=>'<i style="left:'+Math.random()*100+'%;background:'+cols[i%4]+';animation-delay:'+(Math.random()*.6)+'s;animation-duration:'+(1.8+Math.random())+'s"></i>').join('');
+ document.body.appendChild(box);setTimeout(()=>box.remove(),3200);
+}
+function goStep(n){S.step=n;renderPlay();window.scrollTo({top:$('#play').getBoundingClientRect().top+scrollY-12,behavior:'smooth'});}
+
+/* ---------- Compte, ligues et essai ---------- */
+function authTab(t){for(const k of ['signup','login']){$('#'+k).hidden=k!==t;$('#t-'+k).setAttribute('aria-selected',String(k===t));}}
+function setSession(t){session=t;store.set(KEY,t||null);}
+function renderLobby(){
+ $('#auth').hidden=!!me;$('#home').hidden=!me;$('#landing').hidden=!!me;$('.intro').hidden=!me;renderHead();if(!me)return;
+ const a=me.account;$('#hello').textContent='Bonjour '+a.first+' !';
+ $('#acct-mail').textContent='Connecté avec '+a.email;
+ if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-optin').checked=a.optin;}
+ $('#myleagues').innerHTML=me.leagues.length?'<p class="mute">Mes ligues</p><div class="saved">'+me.leagues.map(l=>'<button type="button" class="lg" data-league="'+esc(l.id)+'"><span>'+esc(l.name)+'</span><small>'+(l.role==='admin'?'organisation':'joueur')+' · '+esc(l.nick)+'</small></button>').join('')+'</div>':'<p class="mute">Tu n’as pas encore de ligue : crée la tienne ou entre un code reçu.</p>';
+}
+async function loadMe(){
+ S.token=session;S.demo=null;
+ try{me=await call('GET','me');}
+ catch(e){if(e.status===401){setSession('');me=null;}else say(e.message,true);}
+ renderLobby();return me;
+}
+/** Rattache au compte les ligues jouées avec l'ancienne version, sans compte. */
+async function claimOld(){
+ let old;try{old=JSON.parse(store.get(OLD)||'[]');}catch{old=[];}
+ if(!Array.isArray(old)||!old.length)return;
+ for(const x of old)if(/^[0-9a-f]{64}$/.test(x?.token??''))await call('POST','claim',{legacy:x.token}).catch(()=>{});
+ store.set(OLD,null);
+}
+async function signedIn(t,msg){
+ setSession(t);S.token=t;await claimOld();await loadMe();say(msg);
+ if(S.pendingCode){$('#code').value=S.pendingCode;S.pendingCode='';await joinLeague();}
+}
+async function enter(id){
+ const seq=++S.job;S.demo=null;S.token=session;S.lid=id;S.data=null;S.view=null;
+ try{await refresh();if(seq!==S.job)return;store.set(LAST,id);showArena();}
+ catch(e){if(seq===S.job){S.lid='';if(e.status===401){setSession('');me=null;renderLobby();}say(e.message,true);}}
+}
+function showArena(){$('#lobby').hidden=true;$('#arena').hidden=false;if(!views.includes(location.hash.slice(1)))history.replaceState(null,'','#jouer');route();render();say();window.scrollTo(0,0);}
+function exit(){++S.job;S.token=session;S.demo=null;S.data=null;S.lid='';store.set(LAST,null);$('#arena').hidden=true;$('#lobby').hidden=false;history.replaceState(null,'',location.pathname);say();loadMe();}
+async function joinLeague(){
+ const code=$('#code').value.trim();if(!code){$('#code').focus();return;}
+ try{const x=await call('POST','join',{code});$('#code').value='';await loadMe();await enter(x.league);}catch(e){say(e.message,true);}
+}
+function download(name,obj){
+ const u=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+async function startDemo(){
+ ++S.job;const core=createCore(memoryStore(),undefined,{owners:['toi@essai.local']});S.demo=core;S.token='';
+ const run=async(m,a,b,t)=>{const r=await core(m,a,b,t);if(r.status>=400)throw Error(r.data.error);return r.data;};
+ const acc=(first,last)=>run('POST','signup',{email:first.toLowerCase()+'@essai.local',first,last,password:'essai-'+first+'-local',terms:true});
+ const me0=await acc('Toi','Essai');S.token=me0.token;
+ const {league}=await run('POST','create',{name:'La ligue d’essai'},me0.token);S.lid=league;
+ let st=await run('GET','state',{league},me0.token);
+ if(!st.events.some(e=>e.ref===MF.id))await run('POST','event',{league,ref:MF.id},me0.token);
+ st=await run('GET','state',{league},me0.token);const mf=st.events.find(e=>e.ref===MF.id);
+ await run('POST','event',{league,id:mf.id,lockAt:Date.now()+2*36e5},me0.token);
+ const ids=MF.cands.map(c=>c[0]);
+ S.bots=[];
+ for(const [first,last,from] of [['Camille','Martin',2],['Lou','Bernard',6]]){
+  const b=await acc(first,last);await run('POST','join',{code:st.league.invite},b.token);S.bots.push({token:b.token,from});
+  await run('POST','pick',{league,event:mf.id,kind:'pre',data:{qual:ids.slice(from,from+12),rank:ids.slice(from,from+5)}},b.token);
+ }
+ S.data=null;S.view=mf.id;await refresh();showArena();
+ say('Essai lancé : choisis tes 12, valide, puis va dans Régie pour simuler la soirée.',false,true);
+}
+/** Dans l'essai, les amis fictifs jouent l'étape 2 dès qu'elle s'ouvre. */
+async function demoBots(){
+ const st=await S.demo('GET','state',{league:S.lid},S.token);
+ for(const row of st.data.events){const ev=resolve(row);if(!ev||!secOpen(ev))continue;
+  for(const b of S.bots){const q=ev.results.qual,start=b.from%q.length;await S.demo('POST','pick',{league:S.lid,event:ev.id,kind:'second',data:{second:[...q.slice(start),...q.slice(0,start)].slice(0,ev.k)}},b.token);}}
+}
+function invite(){
+ const code=S.data?.league?.invite;if(!code)return null;
+ const u=new URL('/',location.origin);u.hash='join='+code;
+ const evs=events().filter(e=>e.phase!=='done').map(e=>e.name);
+ return {code,url:u.href,msg:'Rejoins ma ligue « '+S.data.league.name+' » sur Qui l’emporte ?'+(evs.length?' pour les pronos '+evs.slice(0,3).join(', '):'')+'. Jeu gratuit, sans mise. Code : '+code+'\n'+u.href};
+}
+
+/* ---------- Clics ---------- */
+document.addEventListener('click',async e=>{
+ const t=e.target,ev=E();
+ if(t.closest('[data-chset]')){const v=new Date($('#ch-at').value).getTime();if(Number.isFinite(v))await act('POST','event',{id:ev.id,lockAt:v},'Fin des choix réglée à '+hhmm(v)+'.');return;}
+ const ca=t.closest('[data-chadd]');if(ca){const v=Math.max(now()+60e3,ev.lockAt)+(+ca.dataset.chadd)*60e3;const w=+ca.dataset.chadd<0?ev.lockAt-5*60e3:v;await act('POST','event',{id:ev.id,lockAt:w},'Fin des choix : '+hhmm(w)+'.');return;}
+ if(t.closest('[data-chnow]')){await act('POST','event',{id:ev.id,lockAt:now()},'Choix fermés.');return;}
+ const em=t.closest('[data-emo]');if(em){const m=$('#message'),i=m.selectionStart??m.value.length;m.value=(m.value.slice(0,i)+em.dataset.emo+m.value.slice(m.selectionEnd??i)).slice(0,400);m.focus();m.selectionStart=m.selectionEnd=i+em.dataset.emo.length;return;}
+ const lg=t.closest('[data-league]');if(lg){enter(lg.dataset.league);return;}
+ const au=t.closest('[data-auth]');if(au){authTab(au.dataset.auth);return;}
+ const evb=t.closest('[data-ev]');if(evb){setView(evb.dataset.ev);return;}
+ const sz=t.closest('[data-season]');if(sz){S.season=sz.dataset.season==='1';renderBoard();return;}
+ const st=t.closest('[data-step]');if(st){goStep(+st.dataset.step);return;}
+ const p=t.closest('[data-pick]');
+ if(p&&!p.disabled){
+  const id=p.dataset.pick,l=S.draft.qual,i=l.indexOf(id);
+  if(i>=0)l.splice(i,1);else if(l.length<ev.n)l.push(id);else{say('Déjà '+ev.n+' ! Retire un nom avant d’en ajouter un autre.');return;}
+  S.draft.rank=S.draft.rank.map(x=>l.includes(x)?x:'');S.dirty=true;S.editing=true;const ci=curIdx();renderPlay();
+  if(S.mode!=='grid'&&i<0&&!S.onlyMine)setTimeout(()=>goSlide(ci+1),350);return;
+ }
+ const an=t.closest('[data-ans]');if(an&&!an.disabled){const [q,o]=an.dataset.ans.split('|');S.draft.ans[q]=S.draft.ans[q]===o?'':o;S.dirty=true;S.editing=true;renderPlay();return;}
+ const rc=t.closest('[data-rc]');if(rc&&!rc.disabled){rTap(rc.dataset.rc);return;}
+ const rqa=t.closest('[data-rqa]');
+ if(rqa){const [q,o]=rqa.dataset.rqa.split('|'),ans={...ev.results.ans};if(ans[q]===o)delete ans[q];else ans[q]=o;const all=ev.qs.every(x=>ans[x.id]);
+  if(all&&ans[q])confetti();writeResults(ev,{ans},all?'done':ev.phase==='open'||ev.phase==='done'?'show':ev.phase,ans[q]?'Bonne réponse enregistrée.':'Retirée.');return;}
+ const ss=t.closest('[data-sslot]');if(ss&&!ss.disabled){const i=+ss.dataset.sslot;if(i===S.sec.slot&&S.sec.rank[i]){S.sec.rank[i]='';S.sec.dirty=true;}S.sec.slot=i;renderSec();return;}
+ const sc=t.closest('[data-schip]');if(sc){const id=sc.dataset.schip,r=S.sec.rank;r.forEach((x,j)=>{if(x===id)r[j]='';});r[S.sec.slot]=id;S.sec.dirty=true;const n=r.findIndex(x=>!x);if(n>=0)S.sec.slot=n;renderSec();return;}
+ const vt=t.closest('[data-vote]');if(vt&&!vt.disabled){const [k,id]=vt.dataset.vote.split('|'),cur=S.data.votes.mine[ev.id]?.[k];await act('POST','vote',{event:ev.id,key:k,cand:cur===id?'':id});return;}
+ const jp=t.closest('[data-jump]');
+ if(jp){if(S.mode==='grid'){S.mode='run';renderGrid();}const k=[...$('#run').querySelectorAll('.sl')].findIndex(x=>x.dataset.slide===jp.dataset.jump);if(k<0){S.q='';$('#q').value='';S.onlyMine=false;renderGrid();goSlide(ev.cands.findIndex(c=>c[0]===jp.dataset.jump));}else goSlide(k);return;}
+ const sl=t.closest('[data-slot]');if(sl&&!sl.disabled){const i=+sl.dataset.slot;if(i===S.slot&&S.draft.rank[i]){S.draft.rank[i]='';S.dirty=true;}S.slot=i;renderPod();renderBar();return;}
+ const ch=t.closest('[data-chip]');if(ch){const id=ch.dataset.chip,r=S.draft.rank;r.forEach((x,j)=>{if(x===id)r[j]='';});r[S.slot]=id;S.dirty=true;S.editing=true;const n=r.findIndex(x=>!x);S.slot=n<0?S.slot:n;renderPod();renderBar();renderSteps();return;}
+ const a=t.closest('[data-adm]');
+ if(a){const id=a.dataset.adm,l=S.adm.qual,i=l.indexOf(id);if(i>=0)l.splice(i,1);else if(l.length<ev.n)l.push(id);else{$('#amsg').textContent='Déjà '+ev.n+'.';return;}
+  S.adm.rank=S.adm.rank.map(x=>l.includes(x)?x:'');S.admDirty=true;$('#amsg').textContent='';renderAdmin();return;}
+ const ph=t.closest('[data-phase]');if(ph){await writeResults(ev,ev.results,ph.dataset.phase,'Étape enregistrée.');$('#amsg').textContent='C’est noté.';return;}
+ const rp2=t.closest('[data-rmpost]');
+ if(rp2){const id=rp2.dataset.rmpost;if(S.delAsk!=='post:'+id){S.delAsk='post:'+id;renderChat();return;}S.delAsk=null;await act('DELETE','post',{id},'Message retiré.');return;}
+ const tp=t.closest('[data-tpl]');if(tp){openEd(null,TEMPLATES.find(x=>x.key===tp.dataset.tpl));return;}
+ const edb=t.closest('[data-edit]');if(edb){openEd(events().find(x=>x.id===edb.dataset.edit));return;}
+ if(t.closest('[data-addmf]')){await act('POST','event',{ref:MF.id},'Miss France 2027 ajouté à la ligue.');return;}
+ const rm=t.closest('[data-rm]');
+ if(rm){const id=rm.dataset.rm;if(S.delAsk!=='ev:'+id){S.delAsk='ev:'+id;renderEvAdmin();return;}S.delAsk=null;if(await act('DELETE','event',{event:id},'Événement supprimé, avec ses pronos.'))setView(null);return;}
+});
+document.addEventListener('change',async e=>{
+ const bn=e.target.closest('[data-bonus]');if(bn){S.draft.bonus={...S.draft.bonus,[bn.dataset.bonus]:bn.value};S.dirty=true;S.editing=true;renderBar();return;}
+ const ab=e.target.closest('[data-abonus]');if(ab){S.adm.bonus={...S.adm.bonus,[ab.dataset.abonus]:ab.value};S.admDirty=true;return;}
+ const s=e.target.closest('[data-aslot]');if(s){const i=+s.dataset.aslot,v=s.value;S.adm.rank=S.adm.rank.map((x,j)=>j!==i&&x===v&&v?'':x);S.adm.rank[i]=v;S.admDirty=true;renderAdmin();return;}
+ if(e.target.id==='ed-format'||e.target.id==='ed-bareme'){edFormat();return;}
+ const br=e.target.closest('[data-bar]');if(br){await act('POST','event',{id:br.dataset.bar,bareme:br.value},'Barème changé : '+BAR[br.value].name+'. Les points sont recalculés pour tout le monde.');}
+});
+$('#q').addEventListener('input',e=>{S.q=e.target.value;$('#run').scrollLeft=0;renderGrid();});
+$('#mine').addEventListener('click',()=>{S.onlyMine=!S.onlyMine;renderGrid();});
+$('#mode').addEventListener('click',()=>{S.mode=S.mode==='grid'?'run':'grid';renderGrid();});
+$('#rprev').addEventListener('click',()=>goSlide(curIdx()-1));$('#rnext').addEventListener('click',()=>goSlide(curIdx()+1));
+$('#run').addEventListener('scroll',()=>{clearTimeout(S.st);S.st=setTimeout(updCount,80);},{passive:true});
+document.addEventListener('keydown',e=>{if(!S.data||!isSel()||S.step!==1||S.mode==='grid'||S.cur!=='jouer'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||''))return;if(e.key==='ArrowRight')goSlide(curIdx()+1);if(e.key==='ArrowLeft')goSlide(curIdx()-1);});
+$('#prev').addEventListener('click',()=>{if(S.step>1)goStep(S.step-1);});
+$('#next').addEventListener('click',async()=>{
+ if(S.step<lastStep()){goStep(S.step+1);return;}
+ const ev=E(),d=S.draft,nx=$('#next');nx.disabled=true;nx.textContent='…';
+ const data=isSel(ev)?{qual:d.qual,rank:ev.pre?d.rank:[],bonus:d.bonus}:{ans:d.ans};
+ S.dirty=false;
+ if(await act('POST','pick',{event:ev.id,kind:'pre',data})){S.editing=false;say('C’est enregistré ! Tu peux encore changer d’avis jusqu’à la clôture.');confetti();}
+ else S.dirty=true;
+ render();
+});
+$('#rc-edit').addEventListener('click',()=>{S.editing=true;S.step=1;renderPlay();});
+$('#sec-save').addEventListener('click',async()=>{
+ const ev=E();$('#sec-save').disabled=true;
+ if(await act('POST','pick',{event:ev.id,kind:'second',data:{second:S.sec.rank}})){S.sec.dirty=false;say((ev.bareme==='potes'?'Finalistes enregistrés':'2e chance enregistrée')+'. Croise les doigts !');confetti();}
+ render();
+});
+$('#save-res').addEventListener('click',async()=>{
+ const ev=E(),r=ev.results;if(!isSel(ev))return;
+ const fin=r.fin.length?r.fin:S.adm.rank.every(Boolean)?[...S.adm.rank]:[];
+ const phase=ev.phase==='open'?'show':ev.phase==='show'&&ev.second&&S.adm.qual.length===ev.n&&!S.adm.rank.some(Boolean)&&!r.secDone?'second':ev.phase;
+ S.admDirty=false;await writeResults(ev,{qual:S.adm.qual,fin,rank:S.adm.rank,bonus:S.adm.bonus,secDone:r.secDone||ev.phase==='show2'},phase,'Résultats envoyés.');$('#amsg').textContent='Envoyé.';
+});
+$('#clear-res').addEventListener('click',async()=>{
+ const ev=E(),b=$('#clear-res');
+ if(b.dataset.ask!=='1'){b.dataset.ask='1';b.textContent='Sûr ? Touche encore';return;}
+ b.dataset.ask='';b.textContent='Tout effacer';S.admDirty=false;await writeResults(ev,{},ev.phase==='done'?'show':ev.phase,'Résultats effacés.');
+});
+$('#ed').addEventListener('submit',async e=>{
+ e.preventDefault();const m=$('#ed-msg');let body;
+ try{body=readEd();}catch(err){m.textContent=String(err);return;}
+ m.textContent='Enregistrement…';
+ if(S.busy)return;S.busy++;
+ try{const r=await call('POST','event',{...body,league:S.lid});$('#ed').hidden=true;S.ed=null;m.textContent='';await refresh();setView(r.id);say('Événement enregistré.');}
+ catch(err){m.textContent=err.message;}finally{S.busy--;}
+});
+$('#ed-cancel').addEventListener('click',()=>{$('#ed').hidden=true;S.ed=null;});
+$('#message').addEventListener('input',e=>{const t=e.target,n=t.value.length;$('#mcount').textContent=n>300?n+' / 400':'';t.style.height='';t.style.height=Math.min(t.scrollHeight,140)+'px';});
+async function sendPost(){
+ const m=$('#message'),v=m.value.trim();if(!v)return;
+ if(await act('POST','post',{message:v})){m.value='';$('#mcount').textContent='';m.style.height='';m.focus();
+  if(S.demo&&S.bots.length){const b=S.bots[Math.floor(Math.random()*S.bots.length)];setTimeout(async()=>{await S.demo('POST','post',{league:S.lid,message:DEMO_REPLIES[Math.floor(Math.random()*DEMO_REPLIES.length)]},b.token);pollChat();},1400+Math.random()*1200);}}
+}
+$('#postForm').addEventListener('submit',e=>{e.preventDefault();sendPost();});
+$('#message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendPost();}});
+$('#posts').addEventListener('scroll',e=>{const b=e.target;if(b.scrollHeight-b.scrollTop-b.clientHeight<80)$('#chat-new').hidden=true;},{passive:true});
+$('#chat-new').addEventListener('click',()=>{const b=$('#posts');b.scrollTo({top:b.scrollHeight,behavior:'smooth'});$('#chat-new').hidden=true;});
+$('#signup').addEventListener('submit',async e=>{
+ e.preventDefault();const v=id=>$('#'+id).value.trim();
+ try{const x=await call('POST','signup',{first:v('su-first'),last:v('su-last'),email:v('su-email'),password:$('#su-pw').value,terms:$('#su-terms').checked,optin:$('#su-optin').checked});
+  $('#su-pw').value='';await signedIn(x.token,'Compte créé, bienvenue !');}catch(err){say(err.message,true);}
+});
+$('#login').addEventListener('submit',async e=>{
+ e.preventDefault();
+ try{const x=await call('POST','login',{email:$('#li-email').value.trim(),password:$('#li-pw').value});$('#li-pw').value='';await signedIn(x.token,'Te revoilà !');}catch(err){say(err.message,true);}
+});
+$('#enter').addEventListener('submit',async e=>{
+ e.preventDefault();
+ try{const x=await call('POST','create',{name:$('#roomName').value.trim()});$('#roomName').value='';await loadMe();await enter(x.league);}catch(err){say(err.message,true);}
+});
+$('#joinf').addEventListener('submit',e=>{e.preventDefault();joinLeague();});
+$('#acctf').addEventListener('submit',async e=>{
+ e.preventDefault();
+ try{await call('POST','account',{first:$('#ac-first').value.trim(),last:$('#ac-last').value.trim(),optin:$('#ac-optin').checked});document.activeElement?.blur();await loadMe();say('Compte mis à jour. Ton nom dans les ligues déjà rejointes ne change pas.');}catch(err){say(err.message,true);}
+});
+$('#mydata').addEventListener('click',async()=>{
+ try{const d=await call('GET','me');download('mes-donnees-qui-l-emporte.json',{exporte_le:new Date().toISOString(),compte:d.account,ligues:d.leagues});}catch(err){say(err.message,true);}
+});
+$('#logout').addEventListener('click',async()=>{await call('POST','logout',{}).catch(()=>{});setSession('');me=null;store.set(LAST,null);renderLobby();authTab('login');say('Tu es déconnecté de cet appareil.');});
+$('#delf').addEventListener('submit',async e=>{
+ e.preventDefault();
+ try{await call('DELETE','account',{password:$('#del-pw').value});$('#del-pw').value='';setSession('');me=null;store.set(LAST,null);renderLobby();say('Ton compte et tes données ont été supprimés.',false,true);}catch(err){say(err.message,true);}
+});
+$('#demo').addEventListener('click',()=>startDemo().catch(err=>say(err.message,true)));
+$('#exit').addEventListener('click',exit);
+$('#lswitch').addEventListener('change',e=>{if(e.target.value&&e.target.value!==S.lid)enter(e.target.value);});
+$('#copy').addEventListener('click',async()=>{const x=invite();if(!x)return;try{await navigator.clipboard.writeText(x.url);say('Lien de la ligue copié. Tu peux aussi donner le code '+x.code+'.');}catch{say('Voici ton lien : '+x.url+' (code '+x.code+')',false,true);}});
+$('#share').addEventListener('click',()=>{const x=invite();if(x)window.open('https://wa.me/?text='+encodeURIComponent(x.msg),'_blank','noopener,noreferrer');});
+addEventListener('hashchange',()=>{if(!S.data)return;route();render();scrollTo(0,0);});
+
+$('#alert').addEventListener('click',()=>{$('#alert').hidden=true;});
+/* ---------- Page d'accueil animée ---------- */
+const FAKE=[['Camille','#ef1a3a'],['Lou','#1637d4'],['Sam','#7a3cff'],['Inès','#ffb000'],['Hugo','#22c993']];
+let fake=FAKE.map(([n,c],i)=>({n,c,p:20-i*3}));
+function fakeTick(){
+ if($('#landing').hidden)return;
+ fake.forEach(x=>{x.p+=Math.floor(Math.random()*7);});fake.sort((a,b)=>b.p-a.p);
+ const ol=$('#fakelb');
+ if(!ol.children.length)ol.innerHTML=FAKE.map(([n])=>'<li data-n="'+n+'"></li>').join('');
+ fake.forEach((x,i)=>{const li=ol.querySelector('[data-n="'+x.n+'"]');li.style.transform='translateY('+(i*58)+'px)';
+  li.innerHTML='<span class="fr">'+(i===0?'👑':i+1)+'</span><span class="av" style="background:'+x.c+'">'+x.n[0]+'</span><b>'+x.n+'</b><em>'+x.p+'<small> pts</small></em>';});
+}
+const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),{threshold:.15}):null;
+document.querySelectorAll('.rv').forEach((el,i)=>{el.style.transitionDelay=(i%4)*80+'ms';if(io)io.observe(el);else el.classList.add('in');});
+fakeTick();setInterval(fakeTick,2200);
+setInterval(()=>{if(!S.data&&!me&&!$('#lobby').hidden)renderHead();},1000);
+document.addEventListener('click',e=>{if(e.target.closest('[data-demo]'))startDemo().catch(err=>say(err.message,true));});
+
+/* ---------- Démarrage ---------- */
+const ref=location.hash.match(/^#join=([A-Za-z0-9-]{12,18})$/)?.[1];
+if(ref)history.replaceState(null,'',location.pathname);
+(async()=>{
+ if(!session){if(ref){S.pendingCode=ref.toUpperCase();say('Tu as reçu une invitation. Crée ton compte (ou connecte-toi) pour rejoindre la ligue.',false,true);}renderLobby();return;}
+ await loadMe();if(!me)return;
+ if(ref){$('#code').value=ref.toUpperCase();await joinLeague();return;}
+ // Après un rechargement sur un onglet de la ligue, on y retourne directement.
+ const last=store.get(LAST);if(last&&views.includes(location.hash.slice(1))&&me.leagues.some(l=>l.id===last))enter(last);
+})();
+setInterval(()=>{if(S.data&&S.cur==='jouer'){const ev=E();if(ev&&ev.phase==='open'&&ev.lockAt-now()<36e5){cd();renderChrono();}}},1000);
+setInterval(()=>{if(!S.data)return;cd();if(S.cur==='jouer'&&!S.dirty)renderPlay();},30000);
+setInterval(()=>{if(S.data&&!S.demo&&!document.hidden&&!S.busy)refresh().catch(()=>{});},15000+Math.floor(Math.random()*8000));
+let chatTick=0;setInterval(()=>{chatTick++;if(S.cur==='salon'||chatTick%7===0)pollChat();},3000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.data&&!S.demo)refresh().catch(()=>{});});
