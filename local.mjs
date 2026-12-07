@@ -17,7 +17,7 @@ http.createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://'+host);
   const x=new Request(path,{method:req.method,headers:req.headers,...(['GET','HEAD'].includes(req.method)?{}:{body:req,duplex:'half'})});
-  const out=path.pathname.startsWith('/api/')?await api(x,{DB,OWNER_EMAILS:process.env.OWNER_EMAILS??'',OWNER_KEY:process.env.OWNER_KEY}):await worker.fetch(x,{DB});
+  const out=path.pathname.startsWith('/api/')?await api(x,{DB,OWNER_EMAILS:process.env.OWNER_EMAILS??'',OWNER_KEY:process.env.OWNER_KEY,CUSTOM_EVENTS:process.env.CUSTOM_EVENTS}):await worker.fetch(x,{DB});
   res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));
  }catch{res.writeHead(500);res.end('Erreur du serveur local');}
 }).listen(port,'127.0.0.1',()=>console.log('Prototype local : http://'+host));

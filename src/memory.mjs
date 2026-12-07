@@ -5,6 +5,7 @@ export function memoryStore(){
  const L=new Map(),M=new Map(),EV=new Map(),EN=new Map(),VO=new Map(),PO=[],A=new Map(),SE=new Map();
  return {
   async league(id){return copy(L.get(id))??null;},
+  async setBareme(id,b){const l=L.get(id);if(l)l.bareme=b;},
   async leagueByInvite(code){return copy([...L.values()].find(l=>l.invite===code))??null;},
   async createLeague(l,admin,events){L.set(l.id,{...l});M.set(admin.id,{...admin});for(const e of events)EV.set(e.id,copy(e));},
   async addMember(m,max){const same=[...M.values()].filter(x=>x.league===m.league);if(same.length>=max||same.some(x=>x.nickkey===m.nickkey||(m.account&&x.account===m.account)))return false;M.set(m.id,{...m});return true;},

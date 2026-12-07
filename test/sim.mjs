@@ -25,7 +25,7 @@ const problem=(lg,msg)=>{problems.push('['+lg+'] '+msg);};
 async function q(action,{token,body,method,league}={}){
  method=method??(body?'POST':'GET');
  const url=origin+'/api/'+action+(league&&method==='GET'?'?league='+league:'');
- const r=await api(new Request(url,{method,headers:{...(body?{'content-type':'application/json',origin}:{}),...(token?{authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})}),{DB,OWNER_EMAILS:OWNER});
+ const r=await api(new Request(url,{method,headers:{...(body?{'content-type':'application/json',origin}:{}),...(token?{authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})}),{DB,CUSTOM_EVENTS:'1',OWNER_EMAILS:OWNER});
  const d=await r.json();stats.calls++;stats.byStatus[r.status]=(stats.byStatus[r.status]||0)+1;
  const k=method+' '+action+' '+r.status;stats.byAction[k]=(stats.byAction[k]||0)+1;
  if(r.status>=500)problems.push('Erreur serveur '+r.status+' sur '+method+' '+action+' : '+d.error);

@@ -34,36 +34,10 @@
 <p id="alert" role="status" hidden></p>
 
 <section id="lobby" class="wrap">
-  <div id="landing" hidden>
-    <div class="marq" aria-hidden="true">
-      <div class="mrow"><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span></div>
-    </div>
-    <h2 class="lt rv">Comment ça marche ?</h2>
-    <div class="how">
-      <div class="hw rv"><i>👑</i><b>Crée ta ligue</b><p>Un compte gratuit, un nom de ligue, et c’est prêt en 20 secondes.</p></div>
-      <div class="hw rv"><i>💬</i><b>Invite tes potes</b><p>Un lien WhatsApp et toute la bande est dedans. Famille, collègues, amis.</p></div>
-      <div class="hw rv"><i>⏱</i><b>Pronostique en direct</b><p>Tes choix jusqu’au chrono, puis les étapes du direct. Ça se joue à la seconde.</p></div>
-      <div class="hw rv"><i>🏆</i><b>Chambre tout le monde</b><p>Classement en direct, chat de ligue, et la couronne pour le meilleur.</p></div>
-    </div>
-    <div class="demo-lb rv">
-      <div class="dlh"><b>Le classement qui fait vibrer la soirée</b><span class="live">EN DIRECT</span></div>
-      <ol id="fakelb"></ol>
-      <p class="mute">Exemple animé, avec des joueurs fictifs.</p>
-    </div>
-    <h2 class="lt rv">Tout ce qu’il faut pour une soirée de folie</h2>
-    <div class="feat">
-      <div class="ft rv"><i>🎯</i><b>3 barèmes</b><span>Des potes, Express ou Escalier</span></div>
-      <div class="ft rv"><i>⏱</i><b>Chrono du direct</b><span>Réglé selon le programme</span></div>
-      <div class="ft rv"><i>💬</i><b>Chat de ligue</b><span>Pour chambrer en direct</span></div>
-      <div class="ft rv"><i>📅</i><b>Toute la saison</b><span>Un classement sur l’année</span></div>
-      <div class="ft rv"><i>🎉</i><b>Plein de ligues</b><span>Une par bande de potes</span></div>
-      <div class="ft rv"><i>💸</i><b>100 % gratuit</b><span>Sans argent ni pari</span></div>
-    </div>
-    <div class="cta rv"><b>Prêt à décrocher la couronne ?</b><a class="btn big3" href="#auth">Créer mon compte</a></div>
-  </div>
   <p class="intro">Crée ton compte gratuit, lance ta ligue et envoie le code à tes amis sur WhatsApp. Pronos sur Miss France 2027 et les autres grandes soirées : cérémonies, télé-crochets, matchs. Sans argent ni lot.</p>
   <div class="lobby">
     <div class="panel" id="auth">
+      <h2 class="authh">Crée ton compte <small>gratuit · 30 secondes</small></h2>
       <div class="tabs" role="tablist" aria-label="Compte">
         <button type="button" role="tab" id="t-signup" aria-selected="true" data-auth="signup">Créer mon compte</button>
         <button type="button" role="tab" id="t-login" aria-selected="false" data-auth="login">Me connecter</button>
@@ -89,16 +63,30 @@
     </div>
     <div class="panel" id="home" hidden>
       <h2 id="hello">Bonjour</h2>
+      <div class="dash">
+        <button type="button" class="big comp" data-play><i>🏆</i><small>La compétition · mise en ligne par Qui l’emporte ?</small><b>Miss France 2027</b><span id="dash-comp">Samedi 12 décembre, 21 h 10 sur TF1. Crée ta ligue, invite tes potes, choisis ta règle.</span><em>Jouer →</em></button>
+        <div class="playbox" id="playbox" hidden>
       <div id="myleagues"></div>
-      <form id="enter" class="row2">
+      <h3 class="dh">① Crée ta ligue</h3>
+      <form id="enter">
         <label>Nom de la nouvelle ligue<input id="roomName" required minlength="3" maxlength="55" placeholder="Ex. Le salon des pronos"></label>
-        <button class="btn" type="submit">Créer ma ligue</button>
+        <fieldset class="rules"><legend>Choisis ta règle du jeu</legend>
+          <label class="rule"><input type="radio" name="rule" value="potes" checked><span><b>Règle 1 · Le prono des potes</b><small>3 étapes, dont une pendant le direct</small></span></label>
+          <label class="rule"><input type="radio" name="rule" value="express"><span><b>Règle 2 · Express</b><small>Tout se joue avant le direct</small></span></label>
+          <label class="rule"><input type="radio" name="rule" value="escalier"><span><b>Règle 3 · Escalier et 2e chance</b><small>Le barème expert, avec paris bonus</small></span></label>
+          <p class="mute" id="rule-desc"></p>
+        </fieldset>
+        <button class="btn big3" type="submit">Créer ma ligue et jouer</button>
       </form>
-      <div class="or">ou</div>
+      <h3 class="dh">② Ou rejoins celle d’un ami</h3>
       <form id="joinf" class="row2">
         <label>Code d’invitation<input id="code" required maxlength="18" placeholder="Code à 12 caractères" autocomplete="off"></label>
-        <button class="btn alt" id="join" type="submit">Rejoindre une ligue</button>
+        <button class="btn alt" id="join" type="submit">Rejoindre la ligue</button>
       </form>
+        </div>
+        <button type="button" class="big forum" data-public="salon"><i>💬</i><small>Tous les joueurs de l’appli</small><b>Le forum</b><span>Discute, chambre, partage tes pronos.</span><em>Ouvrir le forum →</em></button>
+        <div class="big soon"><i>✨</i><small>Bientôt</small><b>Crée tes propres pronos</b><span>Matchs, soirées télé, défis entre potes… avec tes règles à toi.</span><em class="tag">Bientôt disponible</em></div>
+      </div>
       <details class="acct">
         <summary>Mon compte</summary>
         <form id="acctf">
@@ -113,19 +101,48 @@
         </form>
       </details>
     </div>
-    <div class="panel">
-      <h2>Essaie le jeu</h2>
+  </div>
+  <div id="landing" hidden>
+    <div class="marq" aria-hidden="true">
+      <div class="mrow"><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span></div>
+    </div>
+    <h2 class="lt rv">Découvre l’appli</h2>
+    <div class="first rv"><i>👑</i><div><small>1re compétition mise en ligne par Qui l’emporte ?</small><b>Miss France 2027</b><span>Samedi 12 décembre, 21 h 10 sur TF1. Choisis tes 12, ton top 5 et ta Miss.</span></div></div>
+    <h2 class="lt rv">Comment ça marche ?</h2>
+    <div class="how">
+      <div class="hw rv"><i>👑</i><b>Crée ta ligue</b><p>Un compte gratuit, un nom de ligue, et c’est prêt en 20 secondes.</p></div>
+      <div class="hw rv"><i>💬</i><b>Invite tes potes</b><p>Un lien WhatsApp et toute la bande est dedans. Famille, collègues, amis.</p></div>
+      <div class="hw rv"><i>⏱</i><b>Pronostique en direct</b><p>Tes choix jusqu’au chrono, puis les étapes du direct. Ça se joue à la seconde.</p></div>
+      <div class="hw rv"><i>🏆</i><b>Chambre tout le monde</b><p>Classement en direct, chat de ligue, et la couronne pour le meilleur.</p></div>
+    </div>
+    <div class="demo-lb rv">
+      <div class="dlh"><b>Le classement qui fait vibrer la soirée</b><span class="live">EN DIRECT</span></div>
+      <ol id="fakelb"></ol>
+      <p class="mute">Exemple animé, avec des joueurs fictifs.</p>
+    </div>
+    <h2 class="lt rv">Tout ce qu’il faut pour une soirée de folie</h2>
+    <div class="feat">
+      <div class="ft rv"><i>🎯</i><b>3 barèmes</b><span>Des potes, Express ou Escalier</span></div>
+      <div class="ft rv"><i>⏱</i><b>Chrono du direct</b><span>Réglé selon le programme</span></div>
+      <div class="ft rv"><i>💬</i><b>Chat de ligue</b><span>Pour chambrer en direct</span></div>
+      <div class="ft rv"><i>📅</i><b>Toute la saison</b><span>Un classement sur l’année</span></div>
+      <div class="ft rv"><i>🎉</i><b>Plein de ligues</b><span>Une par bande de potes</span></div>
+      <div class="ft rv"><i>💸</i><b>100 % gratuit</b><span>Sans argent ni pari</span></div>
+    </div>
+    <div class="panel demo-panel rv">
+      <h2>🎮 Essaie la démo</h2>
       <p>Les 31 candidates réelles de Miss France 2027, deux amis fictifs, et une soirée simulée de bout en bout. L’essai reste sur ton appareil, sans compte, et ne touche à aucune ligue.</p>
-      <button class="btn ghost" id="demo" type="button">Lancer l’essai</button>
+      <button class="btn ghost" id="demo" type="button">Lancer la démo</button>
       <ul class="ticks"><li>Trois barèmes au choix, dont le prono des potes en 3 étapes</li><li>Classement en direct et classement de saison</li><li>Salon de discussion de la ligue</li></ul>
     </div>
+    <div class="cta rv"><b>Prêt à décrocher la couronne ?</b><a class="btn big3" href="#auth">Créer mon compte</a></div>
   </div>
 </section>
 
 <div id="arena" hidden>
 <div class="wrap"><div class="lbar">
   <div><div class="lmode" id="lmode"></div><b id="lname"></b><span class="mute" id="lme"></span></div>
-  <div class="acts"><button class="btn sm" id="share" type="button">Inviter sur WhatsApp</button><button class="btn ghost sm" id="copy" type="button">Copier le lien</button><label class="lsw" id="lswbox" hidden><span class="sr">Changer de ligue</span><select id="lswitch"></select></label><button class="btn ghost sm" id="exit" type="button">Mes ligues</button></div>
+  <div class="acts"><button class="btn sm" id="share" type="button">Inviter sur WhatsApp</button><button class="btn ghost sm" id="copy" type="button">Copier le lien</button><label class="lsw" id="lswbox" hidden><span class="sr">Changer de ligue</span><select id="lswitch"></select></label><button class="btn ghost sm" id="exit" type="button">🏠 Accueil</button></div>
 </div></div>
 <nav class="evbar" id="evbar" aria-label="Événements de la ligue" hidden></nav>
 <div class="tick" id="tickbox" aria-hidden="true" hidden><div id="tick"></div></div>
@@ -206,7 +223,7 @@
 
 <section id="v-salon" hidden>
   <div class="chat">
-    <div class="chat-h"><div><b>Le chat de la ligue</b><span class="mute" id="chat-sub">Visible seulement par les membres</span></div><span class="live" aria-hidden="true">EN DIRECT</span></div>
+    <div class="chat-h"><div><b id="chat-title">Le chat de la ligue</b><span class="mute" id="chat-sub">Visible seulement par les membres</span></div><span class="live" aria-hidden="true">EN DIRECT</span></div>
     <div class="chat-l" id="posts" role="log" aria-live="polite" aria-label="Messages de la ligue"></div>
     <button type="button" class="chat-new" id="chat-new" hidden>Nouveaux messages ↓</button>
     <form class="chat-f" id="postForm">
@@ -239,6 +256,7 @@
   <p class="mute">Toi seul vois cet onglet. Ce que tu touches ici s'affiche chez tous les membres de la ligue.</p>
   <h3>Les événements de la ligue</h3>
   <div class="evl" id="evl"></div>
+  <div class="clubnote" id="soonbox" hidden><b>✨ Bientôt : crée tes propres pronos</b><p class="mute">Tu pourras bientôt ajouter tes propres événements (matchs, soirées télé, défis) avec tes règles. Pour l’instant, ta ligue joue les événements officiels de Qui l’emporte ?, à commencer par Miss France 2027.</p></div>
   <div id="tplsbox">
   <h3>Ajouter un événement</h3>
   <p class="mute" style="margin:0">Choisis un modèle, puis remplis les participants ou les questions. C'est toi qui saisis les noms.</p>

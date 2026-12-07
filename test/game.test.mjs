@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {MF,CANDS,resolve,score,maxPts,leaderboard,checkDef} from '../src/game.mjs';
 import {createAPI} from '../src/api.mjs';
-import {createCore} from '../src/core.mjs';
+import {createCore,GLOBAL} from '../src/core.mjs';
 import {memoryStore} from '../src/memory.mjs';
 import {kvStore,memoryKV} from '../src/kv.mjs';
 import worker from '../dist/server/index.js';
@@ -47,7 +47,7 @@ function sqlFixture(t,owners='capitaine1@exemple.fr'){
  async function q(action,opts={}){
   const method=opts.method??(opts.body?'POST':'GET');
   const url=origin+'/api/'+action+(opts.league?'?league='+opts.league:'');
-  const r=await api(new Request(url,{method,headers:{...(opts.body?{'content-type':'application/json',origin:opts.origin??origin}:{}),...(opts.token?{authorization:'Bearer '+opts.token}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{})}),{DB,OWNER_EMAILS:owners});
+  const r=await api(new Request(url,{method,headers:{...(opts.body?{'content-type':'application/json',origin:opts.origin??origin}:{}),...(opts.token?{authorization:'Bearer '+opts.token}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{})}),{DB,OWNER_EMAILS:owners,CUSTOM_EVENTS:'1'});
   return {status:r.status,...await r.json()};
  }
  let n=0;
@@ -118,8 +118,7 @@ test('API D1 : événements personnalisés, barème, clôture à l’heure, supp
  assert.equal((await a.q('results',{body:{event:c.id,results:{ans:{film:'a',actrice:'c'}},phase:'done',rev:0}})).status,200);
  let s=await g.q('state');assert.equal(s.boards[c.id][0].pts,3);
  const mfId=s.events.find(e=>e.ref==='mf2027').id;
- assert.equal((await a.q('event',{body:{id:mfId,bareme:'escalier'}})).status,200);
- s=await a.q('state');assert.equal(s.events.find(e=>e.id===mfId).bareme,'escalier');
+ assert.equal((await a.q('rules',{body:{bareme:'escalier'}})).status,409,'règle figée après le début de Miss France');
  assert.equal((await a.q('event',{body:{id:mfId,def}})).status,400,'catalogue non modifiable');
  assert.equal((await a.q('event',{method:'DELETE',body:{event:c.id}})).status,200);
  s=await a.q('state');assert.equal(s.events.length,1);
@@ -151,7 +150,7 @@ test('l’essai local utilise les mêmes règles que le serveur',async()=>{
 });
 test('le Worker sert le site et ses modules, avec une politique de sécurité',async()=>{
  const r=await worker.fetch(new Request('https://jeu.example/'),{});
- assert.equal(r.status,200);const html=await r.text();assert.match(html,/Inviter sur WhatsApp/);assert.match(html,/Lancer l’essai/);
+ assert.equal(r.status,200);const html=await r.text();assert.match(html,/Inviter sur WhatsApp/);assert.match(html,/Lancer la démo/);
  assert.match(r.headers.get('content-security-policy'),/default-src 'self'/);
  for(const f of ['app.mjs','game.mjs','core.mjs','memory.mjs']){const m=await worker.fetch(new Request('https://jeu.example/'+f),{});assert.equal(m.status,200);assert.match(m.headers.get('content-type'),/javascript/);}
 });
@@ -224,7 +223,7 @@ test('si l’organisateur supprime son compte, le plus ancien membre reprend la 
 });
 
 test('stockage Netlify Blobs : 40 joueurs en même temps, aucune écriture perdue',async()=>{
- const kv=memoryKV({jitter:true}),core=createCore(kvStore(kv));const run=(m,a,b,t)=>core(m,a,b,t).then(r=>{if(r.status>=400)throw Error(a+' '+r.status+' '+r.data.error);return r.data;});
+ const kv=memoryKV({jitter:true}),core=createCore(kvStore(kv),undefined,{customEvents:true});const run=(m,a,b,t)=>core(m,a,b,t).then(r=>{if(r.status>=400)throw Error(a+' '+r.status+' '+r.data.error);return r.data;});
  const boss=await run('POST','signup',{email:'boss@x.fr',first:'Boss',last:'Un',password:'motdepasse',terms:true});
  const {league}=await run('POST','create',{name:'Grosse ligue'},boss.token);
  const st=await run('GET','state',{league},boss.token),ev=st.events[0].id;
@@ -262,4 +261,44 @@ test('catalogue du site : publié une fois, joué dans toutes les ligues, résul
  assert.equal((await a.q('event',{body:{def:{...def,name:'Match du quartier'},lockAt}})).status,201);
  assert.equal((await a.q('state')).events.length,3);assert.equal((await b.q('state')).events.length,2);
  assert.equal((await boss.q('event',{method:'DELETE',body:{event:mf}})).status,400,'Miss France reste au catalogue');
+});
+
+test('compétition publique : chaque compte y entre, joue Miss France et parle au forum ; pronos perso « bientôt »',async()=>{
+ for(const mk of [()=>memoryStore(),()=>kvStore(memoryKV({jitter:true}))]){
+  const core=createCore(mk(),()=>Date.parse('2026-12-01T12:00:00Z'),{owners:['boss@exemple.fr']});
+  const run=async(m,a,b,t,want)=>{const r=await core(m,a,b,t);if(want?r.status!==want:r.status>=400)throw Error(a+' '+r.status+' '+JSON.stringify(r.data));return r.data;};
+  const su=(first,email)=>run('POST','signup',{first,last:'Test',email,password:'motdepasse1',terms:true}).then(x=>x.token);
+  const ana=await su('Ana','ana@exemple.fr'),bob=await su('Bob','bob@exemple.fr'),boss=await su('Boss','boss@exemple.fr');
+  const me=await run('GET','me',{},ana);
+  assert.equal(me.leagues.length,0);assert.equal(me.public.id,GLOBAL);assert.equal(me.custom,false);
+  const st=await run('GET','state',{league:GLOBAL},ana);
+  assert.equal(st.league.public,true);assert.equal(st.players,3);assert.deepEqual(st.events.map(e=>e.id),['g-mf2027']);
+  await run('POST','post',{league:GLOBAL,message:'Salut tout le monde'},bob);
+  assert.equal((await run('GET','chat',{league:GLOBAL},ana)).posts.at(-1).body,'Salut tout le monde');
+  // Pronos perso : fermés aux joueurs pour l'instant, ouverts à l'équipe de l'appli.
+  const lg=(await run('POST','create',{name:'Les potes'},ana)).league;
+  await run('POST','event',{league:lg,def:{format:'q',name:'Quiz',qs:[{q:'Oui ?',opts:['Oui','Non'],pts:1}]}},ana,403);
+  await run('POST','event',{league:GLOBAL,def:{format:'q',name:'Quiz',qs:[{q:'Oui ?',opts:['Oui','Non'],pts:1}]}},ana,403);
+  assert.equal((await run('GET','me',{},ana)).leagues.length,1);
+  // Suppression du compte : il quitte aussi la compétition publique.
+  await run('DELETE','account',{password:'motdepasse1'},bob);
+  assert.equal((await run('GET','state',{league:GLOBAL},ana)).players,2);
+  assert.ok(boss);
+ }
+});
+
+test('chaque ligue choisit sa règle pour Miss France (1, 2 ou 3)',async()=>{
+ const core=createCore(memoryStore(),()=>Date.parse('2026-12-01T12:00:00Z'));
+ const run=async(m,a,b,t,want)=>{const r=await core(m,a,b,t);if(want?r.status!==want:r.status>=400)throw Error(a+' '+r.status+' '+JSON.stringify(r.data));return r.data;};
+ const su=(first,email)=>run('POST','signup',{first,last:'Test',email,password:'motdepasse1',terms:true}).then(x=>x.token);
+ const ana=await su('Ana','ana@exemple.fr'),bob=await su('Bob','bob@exemple.fr');
+ const a=(await run('POST','create',{name:'Ligue express',bareme:'express'},ana)).league;
+ const b=(await run('POST','create',{name:'Ligue des potes'},bob)).league;
+ const sa=await run('GET','state',{league:a},ana),sb=await run('GET','state',{league:b},bob);
+ assert.equal(sa.league.bareme,'express');assert.equal(sa.events[0].bareme,'express');assert.equal(sb.events[0].bareme,'potes');
+ const inv=sa.league.invite;await run('POST','join',{code:inv},bob);
+ await run('POST','rules',{league:a,bareme:'escalier'},bob,403);
+ await run('POST','rules',{league:a,bareme:'escalier'},ana);
+ assert.equal((await run('GET','state',{league:a},bob)).events[0].bareme,'escalier');
+ assert.equal((await run('GET','state',{league:b},bob)).events[0].bareme,'potes');
 });

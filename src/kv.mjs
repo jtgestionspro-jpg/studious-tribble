@@ -50,6 +50,7 @@ export function kvStore(kv){
  async function index(account,fn){return mut('X/'+account,d=>d?(fn(d),true):false);}
  return {
   async league(id){if(!id)return null;const d=await doc(id);return d?d.league:null;},
+  async setBareme(id,b){await league(d=>{d.league.bareme=b;return true;})(id);},
   async leagueByInvite(code){const r=await get('I/'+code);return r?this.league(r.data):null;},
   async createLeague(l,admin,events){
    if(!await set('I/'+l.invite,l.id,{ifNew:true}))throw Error('Code d’invitation déjà pris');
@@ -57,6 +58,7 @@ export function kvStore(kv){
    if(admin.account)await index(admin.account,x=>{x.leagues=[...new Set([l.id,...x.leagues])];});
   },
   async addMember(m,max){
+   if(m.league===GLOBAL&&!await doc(GLOBAL))await set('L/'+GLOBAL,{league:{id:GLOBAL,invite:'',name:'',created:0},members:[],events:[],entries:{},votes:{},posts:[]},{ifNew:true});
    const ok=await league(d=>{if(d.members.length>=max||d.members.some(x=>x.nickkey===m.nickkey||(m.account&&x.account===m.account)))return false;d.members.push(m);return true;})(m.league);
    if(ok&&m.account)await index(m.account,x=>{x.leagues=[...new Set([m.league,...x.leagues])];});
    return !!ok;

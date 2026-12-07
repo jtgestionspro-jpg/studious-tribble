@@ -1,6 +1,6 @@
 // Règles du serveur, indépendantes du stockage : comptes, ligues, permissions, clôtures, résultats, salon.
 // Le Worker les branche sur D1 (api.mjs) ; l'essai local les branche sur une mémoire (memory.mjs).
-import {MF,CATALOG,LIMITS,resolve,checkDef,checkCfg,hasRes,checkPick,checkResults,leaderboard,season,isLocked,secOpen} from './game.mjs';
+import {MF,CATALOG,LIMITS,BAR,resolve,checkDef,checkCfg,hasRes,checkPick,checkResults,leaderboard,season,isLocked,secOpen} from './game.mjs';
 export const fail=(status,message)=>Object.assign(Error(message),{status});
 const clean=(x,max)=>typeof x==='string'?x.normalize('NFKC').replace(/[\x00-\x1f\x7f]/g,'').trim().replace(/\s+/g,' ').slice(0,max):'';
 const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -23,6 +23,8 @@ export async function pbkdf(pw,salt){
 export const GLOBAL='__global__';
 const MF_GLOBAL={id:'g-mf2027',league:GLOBAL,ref:MF.id,def:null,bareme:'potes',lockAt:MF.lockAt,phase:'open',results:{},rev:0,pos:0,created:0};
 const KEEP_DONE=60*864e5;
+/** La compétition publique (la pseudo-ligue du catalogue) accueille tous les comptes. */
+const PUBLIC_MAX=100000,PUBLIC_NAME='Qui l’emporte ? · la compétition publique',PUBLIC_TOP=100;
 
 /** opts.owners : e-mails des personnes qui gèrent le catalogue du site (variable OWNER_EMAILS). */
 export function createCore(store,clock=()=>Date.now(),opts={}){
@@ -39,13 +41,15 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   const a=await store.accountBySession(await hash(token));if(!a)throw fail(401,'Ta session a expiré : reconnecte-toi.');return a;
  }
  async function member(acc,league){
-  const m=typeof league==='string'&&league.length<=60?await store.memberOf(acc.id,league):null;
+  let m=typeof league==='string'&&league.length<=60?await store.memberOf(acc.id,league):null;
+  // Compétition publique : chaque compte y entre au premier passage.
+  if(!m&&league===GLOBAL){await globals(clock());await join(acc,GLOBAL,'player',PUBLIC_MAX);m=await store.memberOf(acc.id,GLOBAL);}
   if(!m)throw fail(403,'Tu ne fais pas partie de cette ligue.');return m;
  }
  // Pseudo affiché dans la ligue : « Prénom N. », numéroté en cas de doublon.
  async function join(acc,league,role,max){
   const base=acc.first+' '+acc.last[0].toLocaleUpperCase('fr')+'.';
-  const full=(acc.first+' '+acc.last).slice(0,40),names=[base,...Array.from({length:8},(_,i)=>base+' '+(i+2)),full,...Array.from({length:60},(_,i)=>full+' '+(i+2))];
+  const full=(acc.first+' '+acc.last).slice(0,40),names=[base,...Array.from({length:8},(_,i)=>base+' '+(i+2)),full,...Array.from({length:60},(_,i)=>full+' '+(i+2)),...Array.from({length:5},()=>base+' #'+hex(2).toUpperCase())];
   for(const nick0 of names){
    const nick=nick0,m={id:uuid(),league,account:acc.id,tokenhash:'acct:'+uuid(),nick,nickkey:nick.toLocaleLowerCase('fr'),role,created:clock()};
    if(role==='admin')return m;
@@ -69,10 +73,14 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   else admin(m);
  }
  async function state(m,now,acc){
-  const [league,own,glob,members,entries,votes,posts]=await Promise.all([store.league(m.league),store.events(m.league),globals(now),store.members(m.league),store.entries(m.league),store.votes(m.league),store.posts(m.league,60)]);
+  const pub=m.league===GLOBAL;
+  const [league,own0,glob,members,entries,votes,posts]=await Promise.all([store.league(m.league),store.events(m.league),globals(now),store.members(m.league),store.entries(m.league),store.votes(m.league),store.posts(m.league,60)]);
   // Catalogue : les événements en cours et ceux terminés depuis moins de 60 jours (sauf doublon d'une ligue de la bêta).
+  const own=pub?[]:own0;
   const ownRefs=new Set(own.map(r=>r.ref).filter(Boolean));
-  const rows=[...glob.filter(r=>!(r.ref&&ownRefs.has(r.ref))&&(r.phase!=='done'||r.lockAt>now-KEEP_DONE)),...own];
+  // Les événements officiels se jouent avec la règle choisie par la ligue.
+  const lb=!pub&&Object.hasOwn(BAR,league?.bareme)?league.bareme:null;
+  const rows=[...glob.filter(r=>!(r.ref&&ownRefs.has(r.ref))&&(r.phase!=='done'||r.lockAt>now-KEEP_DONE)).map(r=>lb?{...r,bareme:lb}:r),...own];
   const evs=rows.map(resolve).filter(Boolean).sort((a,b)=>a.lockAt-b.lockAt);
   const E=new Map(entries.map(e=>[e.member+'|'+e.event,e.data]));
   const boards=evs.map(ev=>({ev,rows:leaderboard(ev,members.map(x=>({id:x.id,nick:x.nick,data:E.get(x.id+'|'+ev.id)||null})))}));
@@ -80,11 +88,13 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   for(const v of votes){const ev=evs.find(e=>e.id===v.event);if(!ev?.votes)continue;
    for(const [k] of ev.votes){const c=v.data?.[k];if(!ev.by[c])continue;const t=(tally[ev.id]??={})[k]??={};t[c]=(t[c]||0)+1;}
    if(v.member===m.id)mine[ev.id]=v.data;}
-  return {now,league:{id:league.id,name:league.name,invite:league.invite},me:{id:m.id,nick:m.nick,role:m.role,owner:isOwner(acc)},players:members.length,
+  // Compétition publique : on n'envoie que le haut du classement, plus sa propre ligne.
+  const cut=rows=>pub?rows.filter((r,i)=>i<PUBLIC_TOP||r.id===m.id):rows;
+  return {now,league:pub?{id:GLOBAL,name:PUBLIC_NAME,invite:null,public:true}:{id:league.id,name:league.name,invite:league.invite,bareme:lb||'potes'},me:{id:m.id,nick:m.nick,role:m.role,owner:isOwner(acc)},players:members.length,
    events:rows.filter(r=>evs.some(e=>e.id===r.id)).map(r=>({id:r.id,ref:r.ref||null,def:r.def,bareme:r.bareme,lockAt:r.lockAt,phase:r.phase,results:r.results,rev:r.rev,pos:r.pos,global:r.league===GLOBAL})),
    mine:Object.fromEntries(evs.map(ev=>[ev.id,E.get(m.id+'|'+ev.id)||null])),
    // Les pronos des autres restent secrets jusqu'à la clôture de l'événement.
-   boards:Object.fromEntries(boards.map(({ev,rows})=>[ev.id,rows.map(r=>({id:r.id,nick:r.nick,ready:r.ready,pts:r.pts,parts:r.parts,rank:r.rank,miss:r.miss,hits:r.hits,perfect:!!r.perfect,data:r.id===m.id||isLocked(ev,now)?r.data:null}))])),
+   boards:Object.fromEntries(boards.map(({ev,rows})=>[ev.id,cut(rows).map(r=>({id:r.id,nick:r.nick,ready:r.ready,pts:r.pts,parts:r.parts,rank:r.rank,miss:r.miss,hits:r.hits,perfect:!!r.perfect,data:r.id===m.id||isLocked(ev,now)?r.data:null}))])),
    season:season(boards),votes:{tally,mine},posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()};
  }
  return async function exec(method,action,body={},token=''){
@@ -99,6 +109,8 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     if(body.terms!==true)throw fail(400,'Accepte les conditions pour créer ton compte.');
     const salt=hex(16),acc={id:uuid(),email,emailkey:email.toLowerCase(),first,last,pwhash:await pbkdf(pw,salt),salt,optin:body.optin===true?1:0,terms_at:now,created:now};
     if(!await store.createAccount(acc))throw fail(409,'Un compte existe déjà avec cet e-mail : connecte-toi.');
+    // Le nouveau compte entre tout de suite dans la compétition publique (Miss France 2027 en tête).
+    try{await globals(now);await join(acc,GLOBAL,'player',PUBLIC_MAX);}catch(e){console.error(e);}
     return {status:201,data:{token:await session(acc,now)}};
    }
    if(method==='POST'&&action==='login'){
@@ -110,7 +122,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    }
    const acc=await account(token);
    if(method==='POST'&&action==='logout'){await store.deleteSession(await hash(token));return {status:200,data:{out:true}};}
-   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await store.leaguesOf(acc.id)}};
+   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:(await store.leaguesOf(acc.id)).filter(l=>l.id!==GLOBAL),public:{id:GLOBAL,name:PUBLIC_NAME},custom:!!opts.customEvents||isOwner(acc)}};
    if(method==='POST'&&action==='account'){
     const first=body.first===undefined?acc.first:clean(body.first,40),last=body.last===undefined?acc.last:clean(body.last,40);
     if(!first||!last)throw fail(400,'Indique ton prénom et ton nom.');
@@ -129,7 +141,8 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     const league=uuid();
     // Les événements du catalogue (Miss France en tête) apparaissent d'office : la ligue démarre sans événement à elle.
     await globals(now);
-    await store.createLeague({id:league,invite:hex(6).toUpperCase(),name,created:now},await join(acc,league,'admin'),[]);
+    const bareme=Object.hasOwn(BAR,body.bareme)?body.bareme:'potes';
+    await store.createLeague({id:league,invite:hex(6).toUpperCase(),name,created:now,bareme},await join(acc,league,'admin'),[]);
     return {status:201,data:{league}};
    }
    if(method==='POST'&&action==='join'){
@@ -153,6 +166,12 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     return {status:200,data:{now,posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()}};
    }
    if(method==='GET'&&action==='state')return {status:200,data:await state(m,now,acc)};
+   // Règle de la ligue : l'organisateur la change tant qu'aucun événement officiel n'a commencé.
+   if(method==='POST'&&action==='rules'){
+    admin(m);if(m.league===GLOBAL||!Object.hasOwn(BAR,body.bareme))throw fail(400,'Règle inconnue.');
+    if((await globals(now)).some(r=>r.phase!=='done'&&(r.phase!=='open'||r.lockAt<=now)))throw fail(409,'La soirée a commencé : la règle ne change plus.');
+    await store.setBareme(m.league,body.bareme);return {status:200,data:{saved:true}};
+   }
    if(method==='POST'&&action==='pick'){
     const {ev}=await event(m,body.event),kind=body.kind==='second'?'second':'pre';
     const old=await store.entry(m.id,ev.id,m.league);
@@ -187,7 +206,9 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
      next.rev=row.rev+1;if(!await store.putEvent(next,row.rev))throw fail(409,'L’événement a changé, recharge la ligue.');
      return {status:200,data:{saved:true,id:ev.id}};
     }
-    const global=body.scope==='global';manage(m,acc,global);
+    const global=body.scope==='global'||m.league===GLOBAL;manage(m,acc,global);
+    // Pour l'instant, seule l'équipe de l'appli publie des événements ; les pronos perso arrivent bientôt.
+    if(!global&&!opts.customEvents&&!isOwner(acc))throw fail(403,'Bientôt : tu pourras créer tes propres pronos. Pour l’instant, joue les événements officiels.');
     const where=global?GLOBAL:m.league,max=global?LIMITS.events*20:LIMITS.events;
     const rows=await store.events(where);if(rows.length>=max)throw fail(409,max+' événements maximum : supprime un ancien d’abord.');
     const ref=body.ref===MF.id&&!rows.some(r=>r.ref===MF.id)?MF.id:null;
@@ -215,7 +236,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    }
    if(method==='DELETE'&&action==='post'){
     if(typeof body.id!=='string'||body.id.length>60)throw fail(400,'Message invalide.');
-    if(!await store.removePost(body.id,m.league,m.id,m.role==='admin'))throw fail(404,'Message introuvable.');
+    if(!await store.removePost(body.id,m.league,m.id,m.role==='admin'||(m.league===GLOBAL&&isOwner(acc))))throw fail(404,'Message introuvable.');
     return {status:200,data:{removed:true}};
    }
    throw fail(404,'Action introuvable.');
