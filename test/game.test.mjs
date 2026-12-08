@@ -302,3 +302,37 @@ test('chaque ligue choisit sa règle pour Miss France (1, 2 ou 3)',async()=>{
  assert.equal((await run('GET','state',{league:a},bob)).events[0].bareme,'escalier');
  assert.equal((await run('GET','state',{league:b},bob)).events[0].bareme,'potes');
 });
+
+// PostgreSQL (Supabase) : lancé seulement avec PG_TEST_URL, sur une base jetable (elle est vidée).
+test('reprise Netlify Blobs → PostgreSQL, puis même jeu sur PostgreSQL',{skip:!process.env.PG_TEST_URL},async()=>{
+ const {pgDB}=await import('../src/pg.mjs'),{kvToSql}=await import('../src/migrate.mjs'),{sqlStore}=await import('../src/api.mjs');
+ const T=Date.parse('2026-12-08T12:00:00Z'),kv=memoryKV(),opts={owners:['boss@exemple.fr']};
+ const run=core=>async(m,a,b,t)=>{const r=await core(m,a,b,t);if(r.status>=400)throw Error(a+' '+r.status+' '+JSON.stringify(r.data));return r.data;};
+ const k=run(createCore(kvStore(kv),()=>T,opts));
+ const su=(first,email)=>k('POST','signup',{first,last:'Test',email,password:'motdepasse1',terms:true}).then(x=>x.token);
+ const ana=await su('Ana','ana@exemple.fr'),bob=await su('Bob','bob@exemple.fr');
+ const lg=(await k('POST','create',{name:'Les potes',bareme:'express'},ana)).league;
+ await k('POST','join',{code:(await k('GET','state',{league:lg},ana)).league.invite},bob);
+ const qual=CANDS.slice(0,12).map(c=>c[0]);
+ await k('POST','pick',{league:lg,event:'g-mf2027',kind:'pre',data:{qual,rank:qual.slice(0,5),bonus:{}}},bob);
+ await k('POST','post',{league:lg,message:'Salut'},ana);await k('POST','post',{league:GLOBAL,message:'Forum'},bob);
+ const before=await k('GET','state',{league:lg},bob);
+ const db=pgDB(process.env.PG_TEST_URL,{max:4});
+ try{
+  await db.sql.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');await db.ready();
+  const n=await kvToSql(kv,db);assert.equal(n.accounts,2);assert.equal(n.sessions,2);
+  assert.deepEqual(await kvToSql(kv,db),n,'relançable sans doublon');
+  const p=run(createCore(sqlStore(db),()=>T,opts));
+  const after=await p('GET','state',{league:lg},bob);
+  for(const f of ['league','me','players','mine','events'])assert.deepEqual(after[f],before[f],f);
+  assert.deepEqual(after.posts.map(x=>x.body),['Salut']);
+  assert.deepEqual((await p('GET','chat',{league:GLOBAL},ana)).posts.map(x=>x.body),['Forum']);
+  // On continue à jouer sur PostgreSQL : nouveau compte, connexion, suppression.
+  const cam=(await p('POST','signup',{first:'Cam',last:'Test',email:'cam@exemple.fr',password:'motdepasse1',terms:true})).token;
+  await p('POST','join',{code:after.league.invite},cam);
+  assert.equal((await p('GET','state',{league:lg},ana)).players,3);
+  await p('DELETE','account',{password:'motdepasse1'},ana);
+  const s=await p('GET','state',{league:lg},bob);assert.equal(s.players,2);assert.equal(s.members??s.players,2);
+  assert.ok((await p('POST','login',{email:'bob@exemple.fr',password:'motdepasse1'})).token);
+ }finally{await db.end();}
+});

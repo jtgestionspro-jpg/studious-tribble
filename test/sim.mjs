@@ -17,7 +17,10 @@ const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON;');
 for(const f of readdirSync(new URL('../drizzle/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
 const bind=(q,a)=>{const s=sql.prepare(q);return {first:async()=>s.get(...a)??null,all:async()=>({results:s.all(...a)}),run:async()=>({meta:{changes:Number(s.run(...a).changes)}})};};
 const DB={prepare(q){return {bind:(...args)=>bind(q,args)};},async batch(st){sql.exec('BEGIN');try{const out=[];for(const s of st)out.push(await s.run());sql.exec('COMMIT');return out;}catch(e){sql.exec('ROLLBACK');throw e;}}};
-let now=Date.parse('2026-12-08T10:00:00+01:00');const sharedKV=memoryKV(),storeFor=KV?()=>kvStore(sharedKV):env=>sqlStore(env.DB);
+// --pg=URL : même simulation sur PostgreSQL (Supabase), base vidée au départ.
+const PG=process.argv.find(a=>a.startsWith('--pg='))?.slice(5);let pgdb=null;
+if(PG){const {pgDB}=await import('../src/pg.mjs');pgdb=pgDB(PG,{max:10});await pgdb.sql.unsafe('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');await pgdb.ready();}
+let now=Date.parse('2026-12-08T10:00:00+01:00');const sharedKV=memoryKV(),storeFor=pgdb?()=>sqlStore(pgdb):KV?()=>kvStore(sharedKV):env=>sqlStore(env.DB);
 const OWNER='joueur0@sim.test';
 const api=createAPI(()=>now,storeFor),origin='https://jeu.example';
 const stats={calls:0,byStatus:{},byAction:{}},problems=[];
@@ -237,3 +240,4 @@ console.log('Meilleur score / maximum (5 premières) :',report.slice(0,5).map(r=
  if(!problems.length)console.log('Aucun problème détecté.');
  else{console.log('PROBLÈMES ('+problems.length+') par type :',kinds);console.log('Exemples :\n - '+problems.slice(0,8).join('\n - '));}}
 process.exitCode=problems.length?1:0;
+if(pgdb)await pgdb.end();
