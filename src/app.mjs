@@ -86,7 +86,8 @@ function renderHead(){
   return;}
  const pub=!!S.data.league.public;
  $('#lmode').textContent=S.demo?'ESSAI LOCAL · RÉSULTATS FICTIFS':(pub?'🏆 COMPÉTITION PUBLIQUE · ':'LIGUE SUR INVITATION · ')+S.data.players+' joueur'+(S.data.players>1?'s':'');
- $('#lname').textContent=pub?'Qui l’emporte ?':S.data.league.name;
+ $('#lname').textContent=pub?'Compétition publique':S.data.league.name;
+ $('#pubsw').hidden=!pub||!me?.publics;if(pub&&me?.publics)$('#pubsw').innerHTML='<span>Changer de règle :</span>'+me.publics.map(p=>'<button type="button" data-pubid="'+esc(p.id)+'" aria-pressed="'+(p.id===S.lid)+'">Règle '+p.rule+'</button>').join('');
  {const r=ruleOf(ev);$('#lrule').hidden=!r;if(r)$('#lrule').textContent='📜 Règle '+r.num+' · '+r.name;}$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
  $('#share').hidden=$('#copy').hidden=!!S.demo||pub;
  if(!ev){$('#kick').textContent=S.data.league.name.toUpperCase();$('#evname').textContent='Pas encore d’événement';$('#cd').innerHTML='';}
@@ -104,7 +105,7 @@ function renderHead(){
 }
 /** Sélecteur pour passer d'une ligue à l'autre sans revenir à l'accueil. */
 function renderSwitch(){
- const box=$('#lswbox'),l=me?[...(me.public?[{id:me.public.id,name:'🏆 Compétition publique'}]:[]),...me.leagues]:[];box.hidden=!!S.demo||l.length<2;if(box.hidden)return;
+ const box=$('#lswbox'),l=me?[...(me.publics||[]).map(p=>({id:p.id,name:'🌍 Publique · Règle '+p.rule})),...me.leagues]:[];box.hidden=!!S.demo||l.length<2;if(box.hidden)return;
  $('#lswitch').innerHTML=l.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===S.lid?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
 const clock2=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+pad(m):m)+':'+pad(x);};
@@ -305,7 +306,7 @@ function renderUnread(){
  b.hidden=!n;b.textContent=n>9?'9+':String(n);
 }
 /** Forum affiché : celui de la ligue, ou le forum général de l'appli. */
-const forumMode=()=>S.chat==='forum'&&!!me?.public&&!S.data.league?.public&&!S.demo;
+const forumMode=()=>!!me?.public&&!S.demo&&(S.data.league?.public?S.lid!==me.public.id:S.chat==='forum');
 function renderChat(){
  const fm=forumMode(),posts=(fm?S.forum?.posts:S.data.posts)||[],meId=fm?S.forum?.me:S.data.me.id,box=$('#posts');
  $('#chsw').hidden=!!S.data.league?.public||!!S.demo||!me?.public;
@@ -525,6 +526,7 @@ function renderLobby(){
  $('#auth').hidden=!!me;$('#home').hidden=!me;$('#landing').hidden=!!me;$('.intro').hidden=!me;renderHead();if(!me)return;
  const a=me.account;$('#hello').textContent='👇 Ton premier événement';
  $('#acct-mail').textContent='Connecté avec '+a.email;
+ $('#pubr').innerHTML=(me.publics||[]).map(p=>'<button type="button" data-pubid="'+esc(p.id)+'"><b>Règle '+p.rule+'</b><span>'+esc(p.name)+'</span></button>').join('');
  $('#ownerbox').hidden=!a.owner;$('#ownercard').hidden=!a.owner;if(a.owner&&!S.users)loadUsers();
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-optin').checked=a.optin;}
  const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
@@ -605,6 +607,7 @@ document.addEventListener('click',async e=>{
  const em=t.closest('[data-emo]');if(em){const m=$('#message'),i=m.selectionStart??m.value.length;m.value=(m.value.slice(0,i)+em.dataset.emo+m.value.slice(m.selectionEnd??i)).slice(0,400);m.focus();m.selectionStart=m.selectionEnd=i+em.dataset.emo.length;return;}
  const lg=t.closest('[data-league]');if(lg){enter(lg.dataset.league);return;}
  if(t.closest('[data-play]')){const b=$('#playbox');b.hidden=false;b.scrollIntoView({behavior:'smooth',block:'start'});if(!me?.leagues.length)setTimeout(()=>$('#roomName').focus({preventScroll:true}),400);return;}
+ const pi=t.closest('[data-pubid]');if(pi&&me){if(pi.dataset.pubid!==S.lid)enter(pi.dataset.pubid,S.data?location.hash.slice(1):'jouer');return;}
  const pb=t.closest('[data-public]');if(pb&&me?.public){enter(me.public.id,pb.dataset.public);return;}
  const au=t.closest('[data-auth]');if(au){authTab(au.dataset.auth);return;}
  const evb=t.closest('[data-ev]');if(evb){setView(evb.dataset.ev);return;}
@@ -761,7 +764,7 @@ if(ref)history.replaceState(null,'',location.pathname);
  await loadMe();if(!me)return;
  if(ref){$('#code').value=ref.toUpperCase();await joinLeague();return;}
  // Après un rechargement sur un onglet de la ligue, on y retourne directement.
- const last=store.get(LAST);if(last&&views.includes(location.hash.slice(1))&&(me.leagues.some(l=>l.id===last)||me.public?.id===last))enter(last);
+ const last=store.get(LAST);if(last&&views.includes(location.hash.slice(1))&&(me.leagues.some(l=>l.id===last)||(me.publics||[]).some(p=>p.id===last)))enter(last);
 })();
 setInterval(()=>{if(S.data&&S.cur==='jouer'){const ev=E();if(ev&&ev.phase==='open'&&ev.lockAt-now()<36e5){cd();renderChrono();}}},1000);
 setInterval(()=>{if(!S.data)return;cd();if(S.cur==='jouer'&&!S.dirty)renderPlay();},30000);

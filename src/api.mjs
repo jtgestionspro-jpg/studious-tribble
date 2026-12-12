@@ -22,6 +22,7 @@ export function sqlStore(db){
  const run=async(q,...v)=>(await st(q,...v).run()).meta.changes;
  return {
   league:id=>one('SELECT id,invite,name,created,bareme FROM leagues WHERE id=?',id),
+  ensureLeague:async l=>{await run('INSERT OR IGNORE INTO leagues(id,invite,name,created,close12,close5,bareme) VALUES(?,?,?,?,0,0,?)',l.id,l.invite,l.name,l.created,l.bareme??null);},
   setBareme:async(id,b)=>{await run('UPDATE leagues SET bareme=? WHERE id=?',b,id);},
   leagueByInvite:code=>one('SELECT id,invite,name FROM leagues WHERE invite=?',code),
   async createLeague(l,a,events){

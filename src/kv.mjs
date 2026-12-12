@@ -50,6 +50,7 @@ export function kvStore(kv){
  async function index(account,fn){return mut('X/'+account,d=>d?(fn(d),true):false);}
  return {
   async league(id){if(!id)return null;const d=await doc(id);return d?d.league:null;},
+  async ensureLeague(l){if(!await doc(l.id))await set('L/'+l.id,{league:{...l},members:[],events:[],entries:{},votes:{},posts:[]},{ifNew:true});},
   async setBareme(id,b){await league(d=>{d.league.bareme=b;return true;})(id);},
   async leagueByInvite(code){const r=await get('I/'+code);return r?this.league(r.data):null;},
   async createLeague(l,admin,events){

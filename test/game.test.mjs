@@ -346,3 +346,18 @@ test('liste des joueurs : visible seulement par l’équipe de l’appli',async(
  assert.deepEqual(r.data.users.map(u=>u.email).sort(),['ana@exemple.fr','boss@exemple.fr']);
  assert.ok(r.data.users.every(u=>!('pwhash' in u)&&!('salt' in u)));
 });
+
+test('compétitions publiques par règle : chacun son classement, mêmes résultats officiels',async()=>{
+ for(const mk of [()=>memoryStore(),()=>kvStore(memoryKV({jitter:true}))]){
+  const core=createCore(mk(),()=>Date.parse('2026-12-12T12:00:00Z'),{owners:['boss@exemple.fr']});
+  const run=async(m,a,b,t)=>{const r=await core(m,a,b,t);if(r.status>=400)throw Error(a+' '+r.status+' '+JSON.stringify(r.data));return r.data;};
+  const ana=(await run('POST','signup',{first:'Ana',last:'T',email:'ana@exemple.fr',password:'motdepasse1',terms:true})).token;
+  const me=await run('GET','me',{},ana);assert.deepEqual(me.publics.map(p=>p.bareme),['potes','express','escalier']);assert.equal(me.leagues.length,0);
+  for(const p of me.publics){const s=await run('GET','state',{league:p.id},ana);assert.equal(s.league.public,true);assert.equal(s.events[0].bareme,p.bareme);assert.equal(s.players,1);}
+  const qual=CANDS.slice(0,12).map(c=>c[0]);
+  await run('POST','pick',{league:'__pub_express__',event:'g-mf2027',kind:'pre',data:{qual,rank:qual.slice(0,5),bonus:{}}},ana);
+  const s=await run('GET','state',{league:'__pub_express__'},ana);assert.ok(s.mine['g-mf2027']);
+  assert.equal((await run('GET','state',{league:GLOBAL},ana)).mine['g-mf2027'],null,'chaque compétition a son prono');
+  assert.equal((await run('GET','me',{},ana)).leagues.length,0);
+ }
+});
