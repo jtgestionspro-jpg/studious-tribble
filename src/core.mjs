@@ -59,7 +59,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
  async function globals(now){
   if(!seeded){seeded=true;const g=now<MF.endAt?await store.event(GLOBAL,MF_GLOBAL.id):null;if(now<MF.endAt&&!g)await store.putEvent({...MF_GLOBAL,created:now},null);
    // Ancienne clôture à 21 h 10 : la Règle 1 garde ses 12 ouvertes jusqu'à 22 h 45 au plus tard (l'admin peut fermer avant).
-   else if(g&&g.phase==='open'&&+g.lockAt===MF.startAt)await store.putEvent({...g,lockAt:MF.lockAt,rev:+g.rev+1},+g.rev);}
+   else if(g&&now<MF.startAt&&(g.phase==='open'||g.phase==='show')&&+g.lockAt<=MF.startAt&&!hasRes(resolve(g)))await store.putEvent({...g,phase:'open',lockAt:MF.lockAt,rev:+g.rev+1},+g.rev);}
   return store.events(GLOBAL);
  }
  async function account(token){

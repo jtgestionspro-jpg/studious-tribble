@@ -117,7 +117,7 @@ function renderChrono(){
  const d=ev.lockAt-now();if(d<=0||d>6*36e5){box.hidden=true;return;}
  const what=isSel(ev)?'tes '+ev.n:'tes réponses',done=!!mine(ev);
  box.hidden=false;box.classList.toggle('hot',d<10*60e3);
- box.innerHTML='<span class="ic" aria-hidden="true">⏱</span><div><small>'+(done?'Tu peux encore changer '+what:'Valide '+what)+' jusqu’à '+hhmm(ev.lockAt)+(ev.ref&&ev.bareme==='potes'?' au plus tard':'')+'</small><b>'+clock2(d)+'</b></div>'+(done?'<span class="ok">✓ validé</span>':'');
+ const live=ev.ref&&ev.bareme==='potes';box.innerHTML='<span class="ic" aria-hidden="true">⏱</span><div><small>'+(live?'Tour 1 · annonce des '+ev.n+' prévue à '+hhmm(ev.lockAt)+' : '+(done?'tu peux encore changer tes '+ev.n:'valide tes '+ev.n)+' jusque-là':(done?'Tu peux encore changer '+what:'Valide '+what)+' jusqu’à '+hhmm(ev.lockAt))+'</small><b>'+clock2(d)+'</b></div>'+(done?'<span class="ok">✓ validé</span>':'');
 }
 function cd(){
  const ev=E();if(!ev){$('#cd').innerHTML='';return;}
