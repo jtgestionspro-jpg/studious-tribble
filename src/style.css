@@ -889,3 +889,14 @@ body.forum-open #gnav{z-index:80}
 .thsel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 14px}.thsel b{width:100%;font-size:.95rem}
 .thsel button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 10px;font-weight:700;font-size:.85rem;cursor:pointer}
 .thsel button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+/* V31 tableau des points */
+.ptab{margin:12px 0;border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card);color:var(--ink)}
+.ptab h4{margin:0 0 8px;font-size:1rem}
+.ptab table{width:100%;border-collapse:collapse;font-size:.9rem}
+.ptab td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.ptab td.pv{text-align:right;white-space:nowrap;font-weight:800;color:#22a55a}
+.ptab tr.ph th{text-align:left;padding:10px 4px 4px;font-size:.95rem;color:var(--red)}.ptab tr.ph th small{color:var(--mute);font-weight:600}
+.ptab tr.gd td.pv{color:#b8860b}.ptab tr.mt td{color:var(--mute)}.ptab tr.mt td.pv{color:var(--mute)}
+.ptab tr.tot td{border-bottom:0;font-weight:800;padding-top:8px}.ptab tr.tot td.pv{color:var(--red);font-size:1.05rem}
+.pex{margin-top:10px;background:light-dark(#f6f8ff,#101833);border-radius:10px;padding:8px 10px;font-size:.88rem}.pex p{margin:6px 0 0}
+.ptab th{text-align:left!important}

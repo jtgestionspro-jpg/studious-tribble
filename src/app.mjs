@@ -340,8 +340,33 @@ const RULEX={
   ['Exemple','8 bonnes qualifiées (8 pts) + 3 finalistes dans ton top 5 (9 pts) + la bonne Miss France (10 pts) = 27 pts.']]},
  escalier:{icon:'🪜',head:()=>'Ancien barème expert',steps:()=>[['Le principe',BAR.escalier?.desc||'']]}};
 const lim0=()=>me?.public?.lockAt?hhmm(me.public.lockAt):'22 h 15';
+/** Tableau clair des points (Règle 1). */
+function ptsTable(){
+ const RP=[0,1,2,3,4].map(rp),tot=12+5*2+RP.reduce((a,b)=>a+b,0)+5,tr=(a,b,c='')=>'<tr'+(c?' class="'+c+'"':'')+'><td>'+a+'</td><td class="pv">'+b+'</td></tr>';
+ return '<div class="ptab"><h4>🧮 Le comptage des points</h4>'
+  +'<table><tbody>'
+  +'<tr class="ph"><th colspan="2">① Tes 12 Miss <small>(avant la clôture)</small></th></tr>'
+  +tr('Chaque Miss de tes 12 qui est dans les 12 annoncées','+1 pt')
+  +tr('<i>L’ordre de tes 12 ne compte pas</i>','—','mt')
+  +'<tr class="ph"><th colspan="2">② Ton top 5 <small>(30 min après l’annonce des 12)</small></th></tr>'
+  +tr('Finaliste trouvée, <b>déjà dans tes 12</b>','+2 pts')
+  +tr('Finaliste trouvée, pas dans tes 12','+1 pt')
+  +tr('Bonne place : 1re (Miss France)','+'+RP[0]+' pts','gd')
+  +tr('Bonne place : 2e','+'+RP[1]+' pts','gd')
+  +tr('Bonne place : 3e','+'+RP[2]+' pts','gd')
+  +tr('Bonne place : 4e','+'+RP[3]+' pts','gd')
+  +tr('Bonne place : 5e','+'+RP[4]+' pt','gd')
+  +'<tr class="ph"><th colspan="2">③ Bonus fidélité <small>(automatique)</small></th></tr>'
+  +tr('Chaque finaliste officielle qui était dans tes 12','+1 pt')
+  +'<tr class="tot"><td>Maximum</td><td class="pv">'+tot+' pts</td></tr>'
+  +'</tbody></table>'
+  +'<div class="pex"><b>Exemples</b>'
+  +'<p>✅ Miss Provence est dans tes 12, tu la mets <b>1re</b> de ton top 5, elle est élue Miss France :<br>1 (tes 12) + 2 (finaliste) + '+RP[0]+' (bonne place) + 1 (bonus) = <b>'+(1+2+RP[0]+1)+' pts</b></p>'
+  +'<p>🟡 Même Miss, mais tu la mets <b>2e</b> et elle gagne :<br>1 + 2 + 0 (mauvaise place) + 1 = <b>4 pts</b></p>'
+  +'<p>⚪ Miss pas dans tes 12, tu la mets 3e et elle finit 3e :<br>0 + 1 + '+RP[2]+' + 0 = <b>'+(1+RP[2])+' pts</b></p></div></div>';
+}
 function ruleX(k,o={}){const r=RULEX[k],b=BAR[k];if(!r||!b)return '';const num=Object.keys(BAR).indexOf(k)+1;
- return '<details class="rulex r-'+k+(o.mini?' mini':'')+'"'+(o.open?' open':'')+'><summary><span class="rxh"><b>'+r.icon+' Règle '+num+' · '+esc(b.name)+'</b><small>'+esc(r.head(o.lim||lim0()))+'</small></span><span class="rxm"></span></summary><ol>'+r.steps(o.lim||lim0()).map(x=>'<li><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></li>').join('')+'</ol>'+(r.max?'<p class="rxmax">🏆 '+r.max+' points à prendre</p>':'')+(o.link?'<a href="#regles" class="rxl">Toutes les règles en détail →</a>':'')+'</details>';}
+ return '<details class="rulex r-'+k+(o.mini?' mini':'')+'"'+(o.open?' open':'')+'><summary><span class="rxh"><b>'+r.icon+' Règle '+num+' · '+esc(b.name)+'</b><small>'+esc(r.head(o.lim||lim0()))+'</small></span><span class="rxm"></span></summary><ol>'+r.steps(o.lim||lim0()).map(x=>'<li><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></li>').join('')+'</ol>'+(k==='potes'?ptsTable():'')+(r.max?'<p class="rxmax">🏆 '+r.max+' points à prendre</p>':'')+(o.link?'<a href="#regles" class="rxl">Toutes les règles en détail →</a>':'')+'</details>';}
 function ruleOf(ev){if(!ev||!isSel(ev))return null;const keys=Object.keys(BAR),i=keys.indexOf(ev.bareme);return i<0?null:{num:i+1,...BAR[ev.bareme]};}
 function renderRules(){
  const ev=E();const r=ruleOf(ev);
@@ -355,7 +380,7 @@ function renderRules(){
    '<li><b>① Avant et pendant le direct, jusqu’à '+lim+' au plus tard : tes '+ev.n+'</b><span>Choisis les '+ev.n+' '+W+' que tu vois passer. Tu peux changer d’avis pendant l’émission : un chrono s’affiche dans Mon prono. Clôture prévue à '+lim+' au plus tard ; l’organisateur peut fermer un peu avant l’annonce des '+ev.n+'.</span></li>'+
    '<li class="hot"><b>② Dès l’annonce des '+ev.n+' : tes '+ev.k+' finalistes, dans l’ordre</b><span>L’étape 2 s’ouvre toute seule dans Mon prono. Classe '+ev.k+' noms parmi les vrais '+W+', du 1er au '+ev.k+'e. Ça ferme dès que l’organisateur commence à saisir les finalistes.</span></li>'+
    '<li><b>③ Les résultats tombent : le classement</b><span>L’organisateur saisit les finalistes puis le classement de 1 à '+ev.k+'. Les points se calculent en direct dans Classement.</span></li></ol>'+
-   '<p>L’objectif : trouver les bons noms, puis prédire le classement final.</p>'+
+   '<p>L’objectif : trouver les bons noms, puis prédire le classement final.</p>'+ptsTable()+
   '<h3>1. Les '+ev.n+' '+W+' · jusqu’au '+when+'</h3><div class="rules">'+card('+1','par nom retrouvé parmi les '+ev.n+' officiels')+card(ev.n,'points maximum')+'</div>'+
   '<h3>2. Les '+ev.k+' finalistes · après l’annonce des '+ev.n+'</h3><p style="margin:0">Tu choisis tes '+ev.k+' finalistes parmi les vrais '+W+', directement dans l’ordre : cette liste sert aussi pour l’étape 3. Ça ferme à l’annonce des finalistes.</p><div class="rules">'+card('+2','par finaliste trouvé qui était déjà dans ta liste de départ')+card('+1','par finaliste trouvé qui n’y était pas')+card(2*ev.k,'points maximum')+'</div>'+
   '<h3>3. Le classement final</h3><p style="margin:0">Points uniquement si le nom est exactement à la bonne place. Une erreur de position, c’est 0 point de classement.</p><div class="rules">'+ev.slots.map((sl,i)=>card('+'+RP[i],esc(sl))).join('')+'</div>'+
@@ -1010,7 +1035,7 @@ function renderHomeMiss(){
  {const rx=$('#hm-rx');if(rx.dataset.k!==H.rule){rx.dataset.k=H.rule;rx.innerHTML=ruleX(H.rule,{mini:true});}}
  $('#hm-sub').innerHTML=(ex?'<b>Avant 22 h</b> : donne ton top 12 dans l’ordre, du 1er au 12e. Tes <b>'+ev.k+' premières</b> sont ton podium (Miss France, puis ses dauphines). À 22 h, c’est figé.'
   :tour2?'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! '+(ev.results.secUntil?'<b class="secleft">⏳ Tu as jusqu’à '+hhmm(ev.results.secUntil)+' ('+Math.max(1,Math.ceil((ev.results.secUntil-t)/6e4))+' min)</b>. ':'')+'Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
-  :'<b>En live, jusqu’à '+hhmm(ev.lockAt)+'</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. Ensuite, tu classeras ton top 5 parmi les 12 annoncées.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>')+(!tour2&&!ex&&open?'<span class="hmwarn">⚠️ Attention : '+hhmm(ev.lockAt)+' est une heure <b>estimée</b> (annonce des 12 à la télé), ça peut fermer plus tôt. Par sécurité, valide tes 12 avant '+hhmm(ev.lockAt-15*6e4)+'.</span>':'');
+  :'<b>En live, jusqu’à '+hhmm(ev.lockAt)+'</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. <b>L’ordre de tes 12 ne compte pas</b> pour les points : mets juste tes favorites en haut, ça préparera ton top 5.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>')+(!tour2&&!ex&&open?'<span class="hmwarn">⚠️ Attention : '+hhmm(ev.lockAt)+' est une heure <b>estimée</b> (annonce des 12 à la télé), ça peut fermer plus tôt. Par sécurité, valide tes 12 avant '+hhmm(ev.lockAt-15*6e4)+'.</span>':'');
  $('#hm-list').innerHTML=tour2?rankList(H.sorder,ev,{cut:ev.results.qual.length,gold:ev.k,key:'hs',goldTxt:'👑 Ton top '+ev.k+' (finalistes)',restTxt:'La suite',mark:mk.size?mk:null})
   :rankList(H.order,ev,{cut:ev.n,gold:ex?ev.k:0,dis:!open,key:'hq',goldTxt:'👑 Ton podium',restTxt:'Qualifiées'});
  $('#hm-act').hidden=!open;const g=$('#hm-all').closest('label');g.hidden=!o.length;
