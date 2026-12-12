@@ -555,3 +555,8 @@ body:has(#v-salon:not([hidden])){overflow:hidden}
 @media (max-width:520px){.lbar .acts>.btn{white-space:normal;line-height:1.15;padding-left:8px;padding-right:8px}}
 .pubr2 button{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;font:inherit;color:var(--ink)}
 .pubr2 button::after{content:"Jouer →";align-self:flex-end;margin-top:-22px;font-weight:700;color:var(--red);font-size:.9rem}
+body:has(#act:not([hidden])) .chatfab{bottom:calc(150px + env(safe-area-inset-bottom))}
+.lb{padding-bottom:72px}
+.chat-h .live{white-space:nowrap;flex-shrink:0}
+#home .settings{border-top:0;padding-top:0}
+.settings>summary{display:flex;padding:12px 16px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-weight:800;min-height:48px}

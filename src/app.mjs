@@ -81,7 +81,7 @@ function renderHead(){
  const ev=E(),l=events();
  $('#herocta').hidden=!!S.data||!!me;document.body.classList.toggle('land',!S.data&&!me);
  if(!S.data){$('#kick').textContent='LE JEU DE PRONOS ENTRE POTES · GRATUIT';
-  $('#evname').innerHTML=me?'Bonjour '+esc(me.account.first)+' ! <span>Prêt à jouer ?</span>':'Tes pronos.<br>Tes potes.<br><span>Ta couronne.</span>';
+  $('#evname').innerHTML=me?'Bonjour '+esc(me.account.first)+'&nbsp;! <span>Prêt à jouer ?</span>':'Tes pronos.<br>Tes potes.<br><span>Ta couronne.</span>';
   const d=MF.lockAt-Date.now();$('#cd').innerHTML=d>0?'<b>'+Math.floor(d/864e5)+'<small>jours</small></b><b>'+Math.floor(d%864e5/36e5)+'<small>heures</small></b><b>'+Math.floor(d%36e5/6e4)+'<small>min</small></b><b>'+Math.floor(d%6e4/1e3)+'<small>sec</small></b><span class="cdl">avant Miss France 2027</span>':'';
   return;}
  const pub=!!S.data.league.public;
@@ -89,7 +89,7 @@ function renderHead(){
  $('#lname').textContent=pub?'Compétition publique':S.data.league.name;
  $('#pubsw').hidden=true;if(false)$('#pubsw').innerHTML='<span>Changer de règle :</span>'+me.publics.map(p=>'<button type="button" data-pubid="'+esc(p.id)+'" aria-pressed="'+(p.id===S.lid)+'">Règle '+p.rule+'</button>').join('');
  $('#lrule').hidden=true;$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
- $('#share').hidden=!!S.demo||pub;$('#copy').hidden=true;$('#chatfab').hidden=S.cur==='salon';
+ $('#share').hidden=!!S.demo||pub;$('#copy').hidden=true;$('#chatfab').hidden=S.cur==='salon'||S.cur==='admin';
  if(!ev){$('#kick').textContent=S.data.league.name.toUpperCase();$('#evname').textContent='Pas encore d’événement';$('#cd').innerHTML='';}
  else{
   $('#kick').textContent=ev.kick||('PRONOS JUSQU’AU '+fmtDate(ev.lockAt).toUpperCase());
