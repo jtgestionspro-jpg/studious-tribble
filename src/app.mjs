@@ -9,7 +9,7 @@ const HUES=['#002395','#e1000f','#3d63ff','#b8860b','#0b1640','#c2185b'];
 const blank=k=>Array.from({length:k},()=>'');
 const ini=n=>String(n||'?').trim().split(/[\s-]+/).filter(w=>/[\p{L}\p{N}]/u.test(w)).slice(0,2).map(w=>[...w.match(/[\p{L}\p{N}]/u)[0]][0]).join('').toUpperCase()||'?';
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return HUES[h%HUES.length];};
-const av=(name,key)=>'<span class="av" style="background:'+hue(key||name)+'">'+esc(ini(name))+'</span>';
+const av=(name,key)=>'<span class="av" style="background:'+hue(key||name)+'">'+esc(ini(String(name||'').replace(/^Miss /,'')))+'</span>';
 const pad=n=>String(n).padStart(2,'0');
 const toLocal=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());};
 const fmtDate=ms=>new Date(ms).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
@@ -62,8 +62,10 @@ const isOwner=()=>!!S.data?.me.owner;
 const canManage=(ev=E())=>!!ev&&(ev.global?isOwner():isAdmin());
 const canAdmin=()=>isAdmin()||isOwner();
 const nm=(id,ev=E())=>ev?.by?.[id]?.[2]||'?';
-const label=(id,ev=E())=>ev.by[id]?ev.by[id][2]+(ev.by[id][1]?' ('+ev.by[id][1]+')':''):'—';
-const first=(id,ev=E())=>nm(id,ev).split(' ')[0];
+const label=(id,ev=E())=>ev.by[id]?ev.by[id][2]+(ev.by[id][1]&&!ev.by[id][2].includes(ev.by[id][1])?' ('+ev.by[id][1]+')':''):'—';
+/** Sous-titre d'une candidate : sa région, sauf si son nom est déjà « Miss + région ». */
+const sub=(c)=>c&&c[1]&&!String(c[2]).includes(c[1])?c[1]:'';
+const first=(id,ev=E())=>{const n=nm(id,ev);return /^Miss /.test(n)?n.slice(5):n.split(' ')[0];};
 const mine=(ev=E())=>ev?S.data.mine[ev.id]:null;
 const board=(ev=E())=>ev?S.data.boards[ev.id]||[]:[];
 const locked=(ev=E())=>!ev||isLocked(ev,now());
@@ -159,7 +161,7 @@ function ensureOrder(ev){
 }
 function rankList(ids,ev,{cut,gold,dis,key,goldTxt,cutTxt='À partir d’ici : éliminées',restTxt='Qualifiées',mark=null}){
  const row=(id,i)=>(i===cut?'<li class="rcut">✂️ '+cutTxt+'</li>':'')+(i===0&&gold?'<li class="rtag gold">'+goldTxt+'</li>':'')+(i===gold&&gold?'<li class="rtag">'+restTxt+'</li>':'')+
-  '<li class="rrow '+(i<gold?'gold':i<cut?(mark?'s2':'in'):'out')+(mark?(mark.has(id)?' mine':' notmine'):'')+'" data-rid="'+esc(id)+'"><span class="rh" aria-hidden="true"'+(dis?' hidden':'')+'>⠿</span><em>'+(i+1)+'</em>'+av(nm(id,ev),id)+'<span class="rn"><b>'+esc(nm(id,ev))+'</b><small>'+esc(ev.by[id]?.[1]||'')+'</small>'+(mark?'<span class="rmk">'+(mark.has(id)?'✓ dans tes 12':'pas dans tes 12')+'</span>':'')+'</span>'+
+  '<li class="rrow '+(i<gold?'gold':i<cut?(mark?'s2':'in'):'out')+(mark?(mark.has(id)?' mine':' notmine'):'')+'" data-rid="'+esc(id)+'"><span class="rh" aria-hidden="true"'+(dis?' hidden':'')+'>⠿</span><em>'+(i+1)+'</em>'+av(nm(id,ev),id)+'<span class="rn"><b>'+esc(nm(id,ev))+'</b>'+(sub(ev.by[id])?'<small>'+esc(sub(ev.by[id]))+'</small>':'')+(mark?'<span class="rmk">'+(mark.has(id)?'✓ dans tes 12':'pas dans tes 12')+'</span>':'')+'</span>'+
   (dis?'':'<span class="rbt"><button type="button" class="rmv" data-rmv="'+key+'|'+esc(id)+'|-1" aria-label="Monter"'+(i===0?' disabled':'')+'>▲</button><button type="button" class="rmv" data-rmv="'+key+'|'+esc(id)+'|1" aria-label="Descendre"'+(i===ids.length-1?' disabled':'')+'>▼</button></span>')+'</li>';
  return '<ol class="rlist" data-rl="'+key+'"'+(dis?' data-dis="1"':'')+'>'+ids.map(row).join('')+'</ol>';
 }
@@ -189,7 +191,7 @@ function renderGrid(){
  $('#rlistbox').hidden=!lst;$('#q').hidden=lst;$('#mine').hidden=lst;$('#tray').hidden=lst;
  if(lst){$('#runbox').hidden=true;$('#g-play').hidden=true;renderList(ev,dis);return;}
  $('#runbox').hidden=grid;$('#g-play').hidden=!grid;
- if(grid)$('#g-play').innerHTML=list.length?list.map(([id,reg,name,f])=>'<button type="button" class="card" data-pick="'+esc(id)+'" aria-pressed="'+d.qual.includes(id)+'"'+(dis?' disabled':'')+'>'+av(name,id)+'<span><b>'+esc(name)+'</b><small>'+esc(reg||'')+'</small>'+(f?'<i>'+esc(f)+'</i>':'')+'</span><span class="ck">'+(d.qual.includes(id)?'✓':'')+'</span></button>').join(''):'<div class="empty">Personne ne correspond.</div>';
+ if(grid)$('#g-play').innerHTML=list.length?list.map(([id,reg,name,f])=>'<button type="button" class="card" data-pick="'+esc(id)+'" aria-pressed="'+d.qual.includes(id)+'"'+(dis?' disabled':'')+'>'+av(name,id)+'<span><b>'+esc(name)+'</b><small>'+esc(sub([id,reg,name]))+'</small>'+(f?'<i>'+esc(f)+'</i>':'')+'</span><span class="ck">'+(d.qual.includes(id)?'✓':'')+'</span></button>').join(''):'<div class="empty">Personne ne correspond.</div>';
  else{const r=$('#run'),sl=r.scrollLeft;r.innerHTML=list.length?list.map((c,k)=>slide(c,k,list.length,dis,ev)).join(''):'<div class="empty" style="flex:1">Personne ne correspond.</div>';r.scrollLeft=sl;updCount();}
  $('#tray').innerHTML=d.qual.length?d.qual.map(id=>'<button type="button" data-jump="'+esc(id)+'" aria-label="'+esc(nm(id,ev))+'">'+av(nm(id,ev),id)+'</button>').join(''):'<span class="mute">Tes choix apparaîtront ici.</span>';
  $('#mine').setAttribute('aria-pressed',String(S.onlyMine));
@@ -434,7 +436,7 @@ function renderVotes(){
  $('#votes').innerHTML=ev.votes.map(([k,t])=>{
   const top=Object.entries(tally[k]||{}).sort((a,b)=>b[1]-a[1]).slice(0,3),max=top[0]?top[0][1]:1;
   return '<div class="vote"><h4>'+esc(t)+'</h4><div class="mine">'+(ev.by[mv[k]]?'Ton vote : <b>'+esc(ev.by[mv[k]][2])+'</b>':'Tu n’as pas encore voté')+'</div>'+
-   '<div class="strip">'+list.map(c=>'<button type="button" data-vote="'+k+'|'+c[0]+'" aria-pressed="'+(mv[k]===c[0])+'"'+(open?'':' disabled')+'>'+av(c[2],c[0])+esc(c[2].split(' ')[0])+'</button>').join('')+'</div>'+
+   '<div class="strip">'+list.map(c=>'<button type="button" data-vote="'+k+'|'+c[0]+'" aria-pressed="'+(mv[k]===c[0])+'"'+(open?'':' disabled')+'>'+av(c[2],c[0])+esc(first(c[0],ev))+'</button>').join('')+'</div>'+
    (top.length?'<div class="bars">'+top.map(([id,n])=>'<div class="bar"><span>'+esc(ev.by[id]?.[2]||'?')+'</span><i style="width:'+Math.round(n/max*100)+'%"></i><span>'+n+'</span></div>').join('')+'</div>':'<div class="mute">Aucun vote pour l’instant.</div>')+'</div>';
  }).join('');
  document.querySelectorAll('#votes .strip').forEach((x,i)=>{if(keep[i])x.scrollLeft=keep[i];});
@@ -699,7 +701,7 @@ function renderLobby(){
  const a=me.account;
  $('#acct-mail').textContent='Connecté avec '+a.email;
  $('#pubr').innerHTML=(me.publics||[]).map(p=>'<button type="button" data-pubid="'+esc(p.id)+'"><b>Règle '+p.rule+'</b><span>'+esc(p.name)+'</span></button>').join('');
- $('#t-admin').hidden=!a.owner;if(!a.owner&&S.htab==='admin')S.htab='';$('#hrules').innerHTML=RULE_KEYS.map(k=>ruleX(k,{open:true})).join('');if(!$('#missl').innerHTML){$('#misslist').querySelector('summary b').textContent='👑 La liste des '+MF.cands.length+' Miss';$('#missl').innerHTML='<ol class="mlist">'+MF.cands.slice().sort((a,b)=>a[1].localeCompare(b[1],'fr')).map(c=>'<li><b>Miss '+esc(c[1])+'</b><span>'+esc(c[2])+(c[3]?' · '+esc(c[3]):'')+'</span></li>').join('')+'</ol>';}$('#homefab').hidden=!me.public;if(a.owner&&!S.users){loadUsers();loadTeam();}
+ $('#t-admin').hidden=!a.owner;if(!a.owner&&S.htab==='admin')S.htab='';$('#hrules').innerHTML=RULE_KEYS.map(k=>ruleX(k,{open:true})).join('');if(!$('#missl').innerHTML){$('#misslist').querySelector('summary b').textContent='👑 La liste des '+MF.cands.length+' Miss';$('#missl').innerHTML='<ol class="mlist">'+MF.cands.slice().sort((a,b)=>a[1].localeCompare(b[1],'fr')).map(c=>'<li><b>Miss '+esc(c[1])+'</b><span>'+(c[3]?esc(c[3].charAt(0).toUpperCase()+c[3].slice(1)):'')+'</span></li>').join('')+'</ol>';}$('#homefab').hidden=!me.public;if(a.owner&&!S.users){loadUsers();loadTeam();}
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-nick').value=a.nick||'';$('#ac-optin').checked=a.optin;}
  const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);

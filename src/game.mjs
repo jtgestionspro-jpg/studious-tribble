@@ -34,7 +34,7 @@ export const CANDS=[["als","Alsace","Chiara Blazevic","24 ans, étudiante en év
 export const FACTS=["Mandy Goudal (Poitou-Charentes) a 38 ans : la candidate la plus âgée de l'histoire","Lana Prost (Nouvelle-Calédonie) a 17 ans et passe son bac cette année","Carla Rachail (Midi-Pyrénées) a joué au rugby au Stade Toulousain","Candice Gauch (Languedoc) parle occitan","Satine Nomary (Corse) est hôtesse de l'air","Emma Ninot (Franche-Comté) est sauveteuse en mer bénévole","Chiara Blazevic (Alsace) vise au minimum le top 5","31 candidates, 12 places en demi-finale, 1 couronne"];
 export const MF_SOURCE='https://tf1pro.com/sites/default/files/pdf/2026-11/LISTE%20MISS%20FRANCE%202027.pdf';
 export const MF={id:'mf2027',name:'Miss France 2027',kick:'SAMEDI 12 DÉC. · 21H10 · TF1',format:'sel',n:12,k:5,
- startAt:Date.parse('2026-12-12T21:10:00+01:00'),lockAt:Date.parse('2026-12-12T22:45:00+01:00'),endAt:Date.parse('2026-12-13T04:00:00+01:00'),cands:CANDS,
+ startAt:Date.parse('2026-12-12T21:10:00+01:00'),lockAt:Date.parse('2026-12-12T22:45:00+01:00'),endAt:Date.parse('2026-12-13T04:00:00+01:00'),cands:CANDS.map(([id,reg,,bio])=>[id,reg,'Miss '+reg,bio]),
  slots:['Miss France 2027','1re dauphine','2e dauphine','3e dauphine','4e dauphine'],
  bonusDefs:[['culture','Meilleure note au test de culture générale',3],['first','La 1re Miss appelée en demi-finale',2],['last','La 12e et dernière appelée',2]],
  votes:[['robe70','Plus belle tenue du tableau années 70'],['robe18','Plus belle tenue du tableau XVIIIe siècle'],['robe2000','Plus belle tenue du tableau années 2000'],['regional','Plus beau costume régional'],['discours','Meilleur discours des 12']],
