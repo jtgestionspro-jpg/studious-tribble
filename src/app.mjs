@@ -101,7 +101,8 @@ function renderHead(){
  bar.innerHTML=l.map(e=>{const star=e.global?'⭐ ':'',tag=e.phase==='done'?'terminé':locked(e)?'en cours':'ouvert';return '<button type="button" data-ev="'+esc(e.id)+'" aria-pressed="'+(e.id===ev?.id)+'">'+star+esc(e.name)+'<small>'+tag+'</small></button>';}).join('');
  const tb=$('#tickbox');tb.hidden=true;
  if(ev?.facts&&tb.dataset.ev!==ev.id){tb.dataset.ev=ev.id;const t=ev.facts.map(f=>'<em>LE SAVIEZ-VOUS</em>'+esc(f)).join('');$('#tick').innerHTML=t+t;}
- $('#tab-soiree').hidden=true;$('#rules-mf').hidden=ev?.ref!==MF.id;$('#tab-admin').hidden=!canAdmin();$('#tab-admin-l').textContent=isOwner()?'👑 Admin':'Réglages';$('#lt-admin').hidden=!canAdmin();$('#lt-admin').textContent=isOwner()?'👑 Admin':'⚙️ Réglages';$('#gnav').hidden=!me||!!S.demo;if(S.data&&!S.demo)homeMark('mine');
+ $('#tab-soiree').hidden=true;$('#rules-mf').hidden=ev?.ref!==MF.id;$('#tab-admin').hidden=!canAdmin();$('#tab-admin-l').textContent=isOwner()?'👑 Admin':'Réglages';// Onglet de ligue : seulement pour le créateur de la ligue (Réglages). L'admin de l'appli passe par 👑 Admin en bas à droite.
+ $('#lt-admin').hidden=!(isAdmin()||(isOwner()&&S.cur==='admin'));$('#lt-admin').textContent=isAdmin()?'⚙️ Réglages':'👑 Admin';$('#gnav').hidden=!me||!!S.demo;if(S.data&&!S.demo)homeMark('mine');
  cd();renderChrono();renderSwitch();
 }
 /** Sélecteur pour passer d'une ligue à l'autre sans revenir à l'accueil. */
