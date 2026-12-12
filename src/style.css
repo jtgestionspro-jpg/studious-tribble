@@ -793,3 +793,4 @@ body.forum-open #gnav{z-index:80}
 #admteam a.btn,#admresets a.btn{text-decoration:none;display:inline-flex;margin-top:.3rem}
 #rslist li.mute,#admlist li.mute{display:block;border:0}
 #rsn[hidden]{display:none}
+.linkbtn[hidden]{display:none}
