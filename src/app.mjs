@@ -1027,7 +1027,7 @@ async function loadHomeMiss(){
   const order=same?S.hm.order:[...q2,...rest,...all.filter(id=>!q2.includes(id)&&!rest.includes(id))];
   const r=ev.results,sv=(p?.second||[]).filter(x=>r.qual.includes(x)),pq=q.filter(x=>r.qual.includes(x)&&!sv.includes(x));
   const sorder=same&&S.hm.sorder?.length?S.hm.sorder:[...sv,...pq,...r.qual.filter(x=>!sv.includes(x)&&!pq.includes(x))];
-  S.hm={ev,rule,lid,p,order,sorder,ok,dirty:same,now:d.now,base:Date.now()};renderHomeMiss();
+  S.hm={ev,rule,lid,p,order,sorder,ok,sel:same&&S.hm.sel?S.hm.sel:new Set(q),dirty:same,now:d.now,base:Date.now()};renderHomeMiss();
  }catch(e){$('#hm-list').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
 }
 function renderHomeMiss(){
@@ -1038,16 +1038,19 @@ function renderHomeMiss(){
   :tour2?'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! '+(ev.results.secUntil?'<b class="secleft">⏳ Tu as jusqu’à '+hhmm(ev.results.secUntil)+' ('+Math.max(1,Math.ceil((ev.results.secUntil-t)/6e4))+' min)</b>. ':'')+'Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
   :'<b>En live, jusqu’à '+hhmm(ev.lockAt)+'</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. <b>L’ordre de tes 12 ne compte pas</b> pour les points : mets juste tes favorites en haut, ça préparera ton top 5.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>')+(!tour2&&!ex&&open?'<span class="hmwarn">⚠️ Attention : '+hhmm(ev.lockAt)+' est une heure <b>estimée</b> (annonce des 12 à la télé), ça peut fermer plus tôt. Par sécurité, valide tes 12 avant '+hhmm(ev.lockAt-15*6e4)+'.</span>':'');
  $('#hm-list').innerHTML=tour2?rankList(H.sorder,ev,{cut:ev.results.qual.length,gold:ev.k,key:'hs',goldTxt:'👑 Ton top '+ev.k+' (finalistes)',restTxt:'La suite',mark:mk.size?mk:null})
-  :rankList(H.order,ev,{cut:ev.n,gold:ex?ev.k:0,dis:!open,key:'hq',goldTxt:'👑 Ton podium',restTxt:'Qualifiées'});
+  :ex?rankList(H.order,ev,{cut:ev.n,gold:ex?ev.k:0,dis:!open,key:'hq',goldTxt:'👑 Ton podium',restTxt:'Qualifiées'})
+  :'<div class="pkc"><b>'+H.sel.size+'/'+ev.n+'</b> '+(H.sel.size<ev.n?'choisies : touche encore '+(ev.n-H.sel.size)+' Miss':'✅ tes '+ev.n+' sont prêtes, valide !')+'</div><div class="pkg">'+ev.cands.map(c=>c[0]).map(id=>'<button type="button" class="pk'+(H.sel.has(id)?' on':'')+'" data-hpick="'+esc(id)+'"'+(open?'':' disabled')+' aria-pressed="'+H.sel.has(id)+'">'+(H.sel.has(id)?'✓ ':'')+esc(nm(id,ev))+'</button>').join('')+'</div>';
  $('#hm-act').hidden=!open;const g=$('#hm-all').closest('label');g.hidden=!o.length;
  if(!H.allSet){$('#hm-all').checked=true;H.allSet=true;}
  $('#hm-alln').textContent=o.length+' ligue'+(o.length>1?'s':'');
- $('#hm-save').textContent=(tour2?'✅ Valider mon top '+ev.k:'✅ Valider mes 12')+(o.length&&$('#hm-all').checked?' (général + '+o.length+' ligue'+(o.length>1?'s':'')+')':' (général)');
+ if(!tour2&&!ex)$('#hm-save').classList.toggle('wait',H.sel.size!==ev.n);
+ $('#hm-save').textContent=(tour2?'✅ Valider mon top '+ev.k:!ex&&H.sel.size!==ev.n?'Choisis tes 12 ('+H.sel.size+'/'+ev.n+')':'✅ Valider mes 12')+(!tour2&&!ex&&H.sel.size!==ev.n?'':o.length&&$('#hm-all').checked?' (général + '+o.length+' ligue'+(o.length>1?'s':'')+')':' (général)');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hmr]');if(!b)return;S.hmr=b.dataset.hmr;S.hm=null;$('#hm-res').innerHTML='';$('#hm-list').innerHTML='<p class="mute">Chargement…</p>';loadHomeMiss();});
 $('#hm-save').addEventListener('click',async()=>{
  const H=S.hm;if(!H)return;const ev=H.ev,ex=H.rule==='express',tour2=!ex&&secOpen(ev,now()),b=$('#hm-save');b.disabled=true;
  try{
+  if(!tour2&&!ex){if(H.sel.size!==ev.n){say('Choisis encore '+(ev.n-H.sel.size)+' Miss (il en faut '+ev.n+').',true);return;}H.order=[...H.order.filter(x=>H.sel.has(x)),...H.order.filter(x=>!H.sel.has(x))];}
   const data=tour2?{second:H.sorder.slice(0,ev.k)}:{qual:H.order.slice(0,ev.n),rank:ex?H.order.slice(0,ev.k):[],bonus:H.p?.bonus||{}};
   const all=$('#hm-all').checked&&!$('#hm-all').closest('label').hidden;
   const r=await call('POST','pick',{league:H.lid,event:ev.id,kind:tour2?'second':'pre',data,all});
@@ -1201,3 +1204,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-theme-set]
 
 /* Raccourcis : ✕ sort une Miss de tes 12 (elle passe 13e), ＋ la remet dans tes 12 (en 12e, la 12e d'avant sort). */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rto]');if(!b)return;const [k,id,to]=b.dataset.rto.split('|');moveIn(k,id,+to);});
+
+/* Choix des 12 : un clic pour cocher ou décocher une Miss. */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-hpick]');if(!b||b.disabled)return;const H=S.hm;if(!H)return;const id=b.dataset.hpick,n=H.ev.n;
+ if(H.sel.has(id))H.sel.delete(id);else{if(H.sel.size>=n){say('Tu as déjà tes '+n+' : enlève-en une d’abord (touche-la).',true);return;}H.sel.add(id);}
+ H.dirty=true;const y=scrollY;renderHomeMiss();scrollTo(0,y);});

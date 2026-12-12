@@ -906,3 +906,10 @@ body.forum-open #gnav{z-index:80}
 .rxout{background:#fff0f1;border-color:#f3b4bb;color:#d6203a}
 .rxin{background:#22a55a;border-color:#1b8a4a;color:#fff}
 .rbt{display:inline-flex;align-items:center;gap:4px}
+/* V33 choix des 12 en un clic */
+.pkc{position:sticky;top:0;z-index:3;background:var(--card);padding:8px 2px;font-size:.95rem;color:var(--ink)}.pkc b{font-size:1.15rem;color:var(--red)}
+.pkg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+.pk{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;font-size:.92rem;padding:6px 8px;cursor:pointer;text-align:center;line-height:1.15}
+.pk.on{background:#22a55a;border-color:#1b8a4a;color:#fff}
+.pk:disabled{opacity:.6;cursor:default}
+#hm-save.wait{background:#9aa3bf;box-shadow:none}
