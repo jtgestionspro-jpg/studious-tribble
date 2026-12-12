@@ -20,7 +20,7 @@ const store={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},se
 let session=/^[0-9a-f]{64}$/.test(store.get(KEY)||'')?store.get(KEY):'';
 let me=null;
 
-const S={gjob:0,token:'',lid:'',demo:null,bots:[],data:null,clientBase:0,view:null,draft:{qual:[],rank:[],bonus:{},ans:{}},dirty:false,editing:false,step:1,slot:0,q:'',onlyMine:false,mode:'run',
+const S={gjob:0,token:'',lid:'',demo:null,bots:[],data:null,clientBase:0,view:null,draft:{qual:[],rank:[],bonus:{},ans:{}},dirty:false,editing:false,step:1,slot:0,q:'',onlyMine:false,mode:'list',
  adm:null,admDirty:false,sec:{rank:[],slot:0,dirty:false},season:false,ed:null,delAsk:null,busy:0,job:0,cur:'jouer'};
 const now=()=>S.data?S.data.now+Math.max(0,Date.now()-S.clientBase):Date.now();
 let alertTimer;
@@ -72,7 +72,7 @@ const canEdit=()=>!!E()&&!locked();
 function loadDraft(){
  const ev=E();if(!ev)return;const p=mine(ev);
  S.draft={qual:[...(p?.qual||[])],rank:isSel(ev)?Array.from({length:ev.k},(_,i)=>(p?.rank||[])[i]||''):[],bonus:{...(p?.bonus||{})},ans:{...(p?.ans||{})}};
- S.dirty=false;if(!p)S.editing=true;S.slot=Math.max(0,S.draft.rank.findIndex(x=>!x));
+ S.dirty=false;if(!p)S.editing=true;S.slot=Math.max(0,S.draft.rank.findIndex(x=>!x));S.order=null;
 }
 function loadAdm(){const ev=E();if(!ev||!isSel(ev)){S.adm=null;return;}const r=ev.results;S.adm={qual:[...r.qual],rank:Array.from({length:ev.k},(_,i)=>r.rank[i]||''),bonus:{...r.bonus}};}
 function setView(id){S.view=id;$('#r-msg').textContent='';$('#amsg').textContent='';S.step=1;S.editing=false;S.sec={rank:[],slot:0,dirty:false};S.admDirty=false;S.q='';$('#q').value='';S.onlyMine=false;loadDraft();loadAdm();route();render();}
@@ -149,13 +149,46 @@ function slide([id,reg,name,f],k,n,dis,ev){
 function curIdx(){const r=$('#run'),s=r.querySelector('.sl');return s?Math.round(r.scrollLeft/(s.offsetWidth+12)):0;}
 function updCount(){const n=$('#run').querySelectorAll('.sl').length;$('#rcount').textContent=n?Math.min(curIdx()+1,n)+' / '+n:'';}
 function goSlide(i){const r=$('#run'),s=r.querySelectorAll('.sl');if(!s.length)return;i=Math.max(0,Math.min(s.length-1,i));r.scrollTo({left:i*(s[0].offsetWidth+12),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+/* ---------- 📝 Mon classement : la liste à classer de haut en bas ---------- */
+const ORDK=ev=>'couronnes.order.'+ev.id;
+/** Ordre complet des candidates : mes choix d'abord (dans mon ordre), puis le reste de mon bloc-notes. */
+function ensureOrder(ev){
+ if(S.order&&S.order.length===ev.cands.length)return S.order;
+ const all=ev.cands.map(c=>c[0]),q=S.draft.qual.filter(id=>all.includes(id)),saved=(()=>{try{return JSON.parse(store.get(ORDK(ev))||'[]');}catch{return [];}})().filter(id=>all.includes(id)&&!q.includes(id));
+ return S.order=[...q,...saved,...all.filter(id=>!q.includes(id)&&!saved.includes(id))];
+}
+function rankList(ids,ev,{cut,gold,dis,key,goldTxt,cutTxt='À partir d’ici : éliminées',restTxt='Qualifiées',mark=null}){
+ const row=(id,i)=>(i===cut?'<li class="rcut">✂️ '+cutTxt+'</li>':'')+(i===0&&gold?'<li class="rtag gold">'+goldTxt+'</li>':'')+(i===gold&&gold?'<li class="rtag">'+restTxt+'</li>':'')+
+  '<li class="rrow '+(i<gold?'gold':i<cut?(mark?'s2':'in'):'out')+(mark?(mark.has(id)?' mine':' notmine'):'')+'" data-rid="'+esc(id)+'"><span class="rh" aria-hidden="true"'+(dis?' hidden':'')+'>⠿</span><em>'+(i+1)+'</em>'+av(nm(id,ev),id)+'<span class="rn"><b>'+esc(nm(id,ev))+'</b><small>'+esc(ev.by[id]?.[1]||'')+'</small>'+(mark?'<span class="rmk">'+(mark.has(id)?'✓ dans tes 12':'pas dans tes 12')+'</span>':'')+'</span>'+
+  (dis?'':'<span class="rbt"><button type="button" class="rmv" data-rmv="'+key+'|'+esc(id)+'|-1" aria-label="Monter"'+(i===0?' disabled':'')+'>▲</button><button type="button" class="rmv" data-rmv="'+key+'|'+esc(id)+'|1" aria-label="Descendre"'+(i===ids.length-1?' disabled':'')+'>▼</button></span>')+'</li>';
+ return '<ol class="rlist" data-rl="'+key+'"'+(dis?' data-dis="1"':'')+'>'+ids.map(row).join('')+'</ol>';
+}
+function moveIn(key,id,to){
+ const ev=E();if(!ev)return;const arr=key==='s'?S.sec.order:ensureOrder(ev);if(!arr)return;
+ const from=arr.indexOf(id);if(from<0)return;to=Math.max(0,Math.min(arr.length-1,to));if(to===from)return;
+ arr.splice(from,1);arr.splice(to,0,id);
+ if(key==='s'){S.sec.rank=arr.slice(0,ev.k);S.sec.dirty=true;renderSec();return;}
+ S.draft.qual=arr.slice(0,ev.n);if(ev.pre)S.draft.rank=arr.slice(0,ev.k);
+ store.set(ORDK(ev),JSON.stringify(arr));S.dirty=true;S.editing=true;renderPlay();
+}
+function renderList(ev,dis){
+ const o=ensureOrder(ev);
+ // La liste fait le prono : les 12 premières sont mes qualifiées (et mes 5 premières, mon podium en Express).
+ if(!dis&&S.draft.qual.join()!==o.slice(0,ev.n).join()){S.draft.qual=o.slice(0,ev.n);if(ev.pre)S.draft.rank=o.slice(0,ev.k);S.dirty=true;S.editing=true;}
+ $('#rlistbox').innerHTML='<p class="rhelp">'+(dis?'Ton classement est figé.':'Glisse les noms avec <b>⠿</b> ou utilise <b>▲ ▼</b>. Les <b>'+ev.n+' premières</b> sont tes qualifiées, à partir de la '+(ev.n+1)+'e c’est éliminé.')+(ev.pre?' Tes <b>'+ev.k+' premières</b> forment ton podium (dans l’ordre).':' L’ordre dans tes '+ev.n+' compte pour te souvenir, pas pour les points du tour 1.')+'</p>'+
+  rankList(o,ev,{cut:ev.n,gold:ev.pre?ev.k:0,dis,key:'q',goldTxt:'👑 Ton podium'});
+}
 function renderGrid(){
  const ev=E();if(!isSel(ev))return;
  const dis=!canEdit(),q=S.q.toLowerCase(),grid=S.mode==='grid',d=S.draft;
  $('#st2-ask').textContent=ev.ask;$('#q').placeholder=ev.search;
  const ph=$('#photos');ph.hidden=!ev.link;if(ev.link){ph.href=ev.link;ph.textContent=ev.linkTxt;}
  const list=ev.cands.filter(c=>(!S.onlyMine||d.qual.includes(c[0]))&&(!q||((c[1]||'')+' '+c[2]).toLowerCase().includes(q)));
- $('#runbox').hidden=grid;$('#g-play').hidden=!grid;$('#mode').textContent=grid?'Vue défilé':'Vue grille';
+ const lst=S.mode==='list';
+ document.querySelectorAll('[data-vmode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.vmode===S.mode)));
+ $('#rlistbox').hidden=!lst;$('#q').hidden=lst;$('#mine').hidden=lst;$('#tray').hidden=lst;
+ if(lst){$('#runbox').hidden=true;$('#g-play').hidden=true;renderList(ev,dis);return;}
+ $('#runbox').hidden=grid;$('#g-play').hidden=!grid;
  if(grid)$('#g-play').innerHTML=list.length?list.map(([id,reg,name,f])=>'<button type="button" class="card" data-pick="'+esc(id)+'" aria-pressed="'+d.qual.includes(id)+'"'+(dis?' disabled':'')+'>'+av(name,id)+'<span><b>'+esc(name)+'</b><small>'+esc(reg||'')+'</small>'+(f?'<i>'+esc(f)+'</i>':'')+'</span><span class="ck">'+(d.qual.includes(id)?'✓':'')+'</span></button>').join(''):'<div class="empty">Personne ne correspond.</div>';
  else{const r=$('#run'),sl=r.scrollLeft;r.innerHTML=list.length?list.map((c,k)=>slide(c,k,list.length,dis,ev)).join(''):'<div class="empty" style="flex:1">Personne ne correspond.</div>';r.scrollLeft=sl;updCount();}
  $('#tray').innerHTML=d.qual.length?d.qual.map(id=>'<button type="button" data-jump="'+esc(id)+'" aria-label="'+esc(nm(id,ev))+'">'+av(nm(id,ev),id)+'</button>').join(''):'<span class="mute">Tes choix apparaîtront ici.</span>';
@@ -177,15 +210,22 @@ function renderQs(){
 function renderSec(){
  const box=$('#sec');box.hidden=!secShown();if(box.hidden)return;
  const ev=E(),r=ev.results,ed=secOpen(ev),p=mine(ev),pt=ev.bareme==='potes';
- if(!S.sec.dirty){S.sec.rank=Array.from({length:ev.k},(_,i)=>(p?.second||[])[i]||'');const n=S.sec.rank.findIndex(x=>!x);S.sec.slot=n<0?0:n;}
+ if(!S.sec.dirty){const sv0=(p?.second||[]).filter(x=>r.qual.includes(x)),pq=(p?.qual||[]).filter(x=>r.qual.includes(x)&&!sv0.includes(x));S.sec.order=[...sv0,...pq,...r.qual.filter(x=>!sv0.includes(x)&&!pq.includes(x))];S.sec.rank=S.sec.order.slice(0,ev.k);S.sec.slot=0;}
  const lost=(p?.rank||[]).filter(x=>x&&!r.qual.includes(x)).length;
  $('#sec-tag').textContent=pt?'ÉTAPE 2':'2e CHANCE';
  $('#sec-title').textContent=ed?'Les '+ev.n+' sont tombés !':pt?'Finalistes enregistrés':'2e chance fermée';
  $('#sec-txt').textContent=pt?(ed?'Choisis tes '+ev.k+' finalistes parmi les vrais '+ev.qual+', directement dans l’ordre. Chaque finaliste trouvé rapporte 2 pts s’il était dans ta liste de départ, 1 sinon, puis '+Array.from({length:ev.k},(_,i)=>rp(i)).join(', ')+' pts pour chaque place exacte. Ça ferme à l’annonce des finalistes.':'C’est fermé. Ta liste est enregistrée, place au suspense.')
   :ed?(lost?'Aïe, '+lost+(lost>1?' noms de ton podium sont éliminés. ':' nom de ton podium est éliminé. '):'')+'Refais ton podium avec les vrais '+ev.qual+'. Ça rapporte moitié moins que ton prono d’avant, et on garde ton meilleur des deux.':'Tes deux podiums sont enregistrés, on garde le meilleur.';
  const t5=S.sec.rank;
+ const mk=new Set(p?.qual||[]),hit=r.qual.filter(x=>mk.has(x)).length;
+ $('#slist').innerHTML='<p class="rhelp">'+(p?.qual?.length?'Tu avais trouvé <b>'+hit+' / '+r.qual.length+'</b> : <span style="color:#22a55a;font-weight:800">en vert</span> celles qui étaient dans tes 12, <span style="color:#6b7080;font-weight:800">en gris</span> les autres. ':'')+(ed?'Classe-les de 1 à '+r.qual.length+' (⠿ ou ▲ ▼) : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre.':'')+'</p>'+rankList(S.sec.order||[],ev,{cut:r.qual.length,gold:ev.k,dis:!ed,key:'s',goldTxt:'👑 Ton top '+ev.k+' (finalistes, dans l’ordre)',restTxt:'La suite de ton classement',mark:p?.qual?.length?mk:null});
+ if(S.sec.order?.length)return renderSecBtn(ev,ed,p,pt,t5);
  $('#spod').innerHTML=ev.slots.map((sl,i)=>{const id=t5[i];return '<button type="button" class="slot'+(ed&&i===S.sec.slot?' on':'')+(id?' full':'')+'" data-sslot="'+i+'"'+(ed?'':' disabled')+'><span class="n">'+(i===0?'♛':i+1)+'</span><span><span>'+esc(sl)+'</span><b>'+(id?esc(nm(id,ev)):'À choisir')+'</b></span><span></span></button>';}).join('');
  $('#schips').innerHTML=ed?r.qual.map(id=>'<button type="button" class="chip'+(t5.includes(id)?' used':'')+'" data-schip="'+esc(id)+'">'+av(nm(id,ev),id)+esc(nm(id,ev))+'</button>').join(''):'';
+ renderSecBtn(ev,ed,p,pt,t5);
+}
+function renderSecBtn(ev,ed,p,pt,t5){
+ $('#spod').innerHTML='';$('#schips').innerHTML='';
  const sv=$('#sec-save'),done=!S.sec.dirty&&!!p?.second;sv.hidden=!ed;sv.disabled=t5.filter(Boolean).length!==ev.k||done;
  sv.textContent=done?(pt?'Finalistes validés ✓':'2e chance validée ✓'):(pt?'Valider mes finalistes':'Valider ma 2e chance');
 }
@@ -208,12 +248,12 @@ function renderRecap(){
 }
 /** Mes autres ligues qui jouent le même événement officiel (Miss France) : ligue générale + ligues privées. */
 const otherLeagues=ev=>ev?.global&&me&&!S.demo?[...(me.public?[me.public.id]:[]),...(me.leagues||[]).map(l=>l.id)].filter((id,i,a)=>id!==S.lid&&a.indexOf(id)===i):[];
-const ALLK='couronnes.allpick',allOn=()=>store.get(ALLK)!==false;
+const ALLK='couronnes.allpick',allOn=()=>store.get(ALLK)!=='0';
 function renderAll(box,ev){const o=otherLeagues(ev);box.hidden=!o.length;if(!o.length)return;box.querySelector('.allin').checked=allOn();box.querySelector('.alln').textContent=o.length===1?'mon autre ligue':'mes '+o.length+' autres ligues';}
 /** Message après un enregistrement « toutes mes ligues » (la recopie est faite par le serveur). */
 function allMsg(){const r=S.lastRes;if(!r||r.copied===undefined)return '';return ' Recopié dans '+r.copied+' autre'+(r.copied>1?'s':'')+' ligue'+(r.copied>1?'s':'')+'.'+(r.failed?.length?' Pas possible dans : '+r.failed.join(', ')+' (fermé).':'')+(r.incomplete?.length?' Dans '+r.incomplete.join(', ')+' (Express), il faut aussi ton top 5 : va le faire dans cette ligue.':'');}
 const wantAll=ev=>allOn()&&otherLeagues(ev).length>0;
-document.addEventListener('change',e=>{if(e.target.classList?.contains('allin')){store.set(ALLK,e.target.checked);document.querySelectorAll('.allin').forEach(x=>x.checked=e.target.checked);}});
+document.addEventListener('change',e=>{if(e.target.classList?.contains('allin')){store.set(ALLK,e.target.checked?'1':'0');document.querySelectorAll('.allin').forEach(x=>x.checked=e.target.checked);}});
 const draftOk=()=>{const ev=E(),d=S.draft;return isSel(ev)?d.qual.length===ev.n&&(!ev.pre||d.rank.every(Boolean)):ev.qs.every(q=>d.ans[q.id]);};
 function renderBar(){
  const ev=E(),d=S.draft,p=$('#prog'),nx=$('#next'),L=lastStep();
@@ -789,7 +829,19 @@ document.addEventListener('change',async e=>{
 });
 $('#q').addEventListener('input',e=>{S.q=e.target.value;$('#run').scrollLeft=0;renderGrid();});
 $('#mine').addEventListener('click',()=>{S.onlyMine=!S.onlyMine;renderGrid();});
-$('#mode').addEventListener('click',()=>{S.mode=S.mode==='grid'?'run':'grid';renderGrid();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vmode]');if(!b)return;S.mode=b.dataset.vmode;if(S.mode==='list'){S.order=null;}renderGrid();renderBar();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rmv]');if(!b||b.disabled)return;const [k,id,d]=b.dataset.rmv.split('|');const arr=k==='s'?S.sec.order:ensureOrder(E());moveIn(k,id,arr.indexOf(id)+(+d));});
+/* Glisser-déposer au doigt ou à la souris, avec défilement automatique près des bords. */
+{let dg=null;
+ document.addEventListener('pointerdown',e=>{const h=e.target.closest('.rh');if(!h)return;const li=h.closest('.rrow'),ol=li?.closest('.rlist');if(!ol||ol.dataset.dis)return;e.preventDefault();
+  const rows=[...ol.querySelectorAll('.rrow')];dg={ol,li,rows,key:ol.dataset.rl,id:li.dataset.rid,from:rows.indexOf(li),to:rows.indexOf(li),y0:e.clientY+scrollY,mids:rows.map(r=>r.offsetTop+r.offsetHeight/2),h:li.offsetHeight+6};
+  li.classList.add('drag');try{h.setPointerCapture(e.pointerId);}catch{}});
+ const mv=y=>{if(!dg)return;const dy=y+scrollY-dg.y0,c=dg.mids[dg.from]+dy;let to=0;dg.mids.forEach((m,j)=>{if(j!==dg.from&&m<c)to++;});dg.to=to;
+  dg.li.style.transform='translateY('+dy+'px)';dg.rows.forEach((r,j)=>{if(j===dg.from)return;const sh=dg.from<to&&j>dg.from&&j<=to?-dg.h:to<dg.from&&j>=to&&j<dg.from?dg.h:0;r.style.transform=sh?'translateY('+sh+'px)':'';});};
+ document.addEventListener('pointermove',e=>{if(!dg)return;e.preventDefault();dg.lastY=e.clientY;mv(e.clientY);});
+ setInterval(()=>{if(!dg||dg.lastY==null)return;const y=dg.lastY,b=innerHeight-170;if(y<90){scrollBy(0,-14);mv(y);}else if(y>b){scrollBy(0,14);mv(y);}},30);
+ const end=()=>{if(!dg)return;const d=dg;dg=null;d.rows.forEach(r=>r.style.transform='');d.li.classList.remove('drag');if(d.to!==d.from)moveIn(d.key,d.id,d.to);};
+ document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);}
 $('#rprev').addEventListener('click',()=>goSlide(curIdx()-1));$('#rnext').addEventListener('click',()=>goSlide(curIdx()+1));
 $('#run').addEventListener('scroll',()=>{clearTimeout(S.st);S.st=setTimeout(updCount,80);},{passive:true});
 document.addEventListener('keydown',e=>{if(!S.data||!isSel()||S.step!==1||S.mode==='grid'||S.cur!=='jouer'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||''))return;if(e.key==='ArrowRight')goSlide(curIdx()+1);if(e.key==='ArrowLeft')goSlide(curIdx()-1);});
@@ -797,7 +849,7 @@ $('#prev').addEventListener('click',()=>{if(S.step>1)goStep(S.step-1);});
 $('#next').addEventListener('click',async()=>{
  if(S.step<lastStep()){goStep(S.step+1);return;}
  const ev=E(),d=S.draft,nx=$('#next');nx.disabled=true;nx.textContent='…';
- const data=isSel(ev)?{qual:d.qual,rank:ev.pre?d.rank:[],bonus:d.bonus}:{ans:d.ans};
+ const data=isSel(ev)?{qual:d.qual,rank:ev.pre?d.rank:(S.mode==='list'&&d.qual.length===ev.n?d.qual.slice(0,ev.k):[]),bonus:d.bonus}:{ans:d.ans};
  S.dirty=false;
  if(await act('POST','pick',{event:ev.id,kind:'pre',data,all:wantAll(ev)})){S.editing=false;const m=allMsg();say('C’est enregistré !'+(m||' Tu peux encore changer d’avis jusqu’à la clôture.'),false,!!m);confetti();}
  else S.dirty=true;

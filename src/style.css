@@ -673,7 +673,7 @@ body:not(:has(#gnav:not([hidden]))) .ltabs{display:none}
 .dlw{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid var(--line)}.dlw .dl{border:0;padding:0}
 #rule-x .rulex{margin-top:12px}
 /* V16 : responsive mobile */
-html,body{max-width:100%;overflow-x:hidden}
+html{overflow-x:hidden}body{max-width:100%;overflow-x:clip}
 .hpane,.dir,.dl,.gboard,#hrules,.adminhome,#rules-dyn{max-width:100%;min-width:0}
 .dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.dl>div{flex:1 1 180px;min-width:0}.dl>div b,.dl>div small{overflow-wrap:anywhere}
 .dl .btn,.dl .dlock{flex:none}
@@ -801,3 +801,40 @@ body.forum-open #gnav{z-index:80}
 .allck input{width:1.15rem;height:1.15rem;accent-color:#e11d48;flex:none;margin:0}
 .allck[hidden]{display:none}
 #allck2{flex-basis:auto;order:0}
+/* V24 : 📝 Mon classement (liste de haut en bas) */
+.vmodes{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.vmodes .pill[aria-pressed=true]{background:var(--blue,#2541d6);color:#fff;border-color:transparent}
+#q[hidden],#mine[hidden],#tray[hidden]{display:none}
+.rhelp{font-size:.85rem;margin:0 0 10px;line-height:1.4;color:var(--mute,#556)}
+.rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rrow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:14px;background:var(--card,#fff);border:2px solid #22a55a33;border-left:6px solid #22a55a;min-height:52px;transition:transform .12s;touch-action:pan-y;position:relative}
+.rrow.gold{border-color:#e7b10a55;border-left-color:#e7b10a;background:#fffaf0}
+.rrow.out{border-color:#e11d4833;border-left-color:#e11d48;background:#fff1f3;opacity:.85}
+.rrow.out em{color:#e11d48}
+.rrow em{font-style:normal;font-weight:800;min-width:1.8em;text-align:right;font-size:.95rem}
+.rrow .av{width:34px;height:34px;flex:none;font-size:.8rem}
+.rn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.rn b{font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rn small{font-size:.75rem;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rh{cursor:grab;font-size:1.3rem;padding:6px 4px;touch-action:none;user-select:none;opacity:.6;line-height:1}
+.rh[hidden]{display:none}
+.rbt{display:flex;gap:4px;flex:none}
+.rmv{width:34px;height:34px;border-radius:10px;border:1.5px solid var(--line,#dde);background:#fff;font-size:.8rem;cursor:pointer;color:inherit}
+.rmv:disabled{opacity:.3}
+.rrow.drag{z-index:5;box-shadow:0 10px 30px rgba(0,20,90,.25);transition:none;opacity:1}
+.rcut{text-align:center;font-weight:800;color:#e11d48;font-size:.8rem;padding:6px 0 2px;border-top:2px dashed #e11d48;margin-top:4px}
+.rtag{font-weight:800;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:#22a55a;padding:4px 2px 0}
+.rtag.gold{color:#b88600}
+.rtag:empty{display:none}
+#slist .rlist{margin-bottom:6px}
+
+/* Tour 2 : vert = elle était dans mes 12, gris = pas dans mes 12 */
+.rrow.mine{background:#ecfbf1;border-color:#22a55a55}
+.rrow.notmine{background:#f1f2f5;border-color:#c5c8d066;filter:grayscale(.85);opacity:.8}
+.rrow.gold.mine,.rrow.gold.notmine{border-left-color:#e7b10a}
+.rrow .rmk{font-size:.7rem;font-weight:800;color:#22a55a}
+.rrow.notmine .rmk{color:#6b7080}
+.rrow.s2{border-left-color:#9aa3b5}
+.rrow,.rrow .rn b{color:#0b1440}.rmv{color:#0b1440}
+#sec .rhelp{color:#e8ecff}#sec .rhelp span[style]{color:#86f0ad!important}#sec .rhelp span[style*="6b7080"]{color:#d4d8e4!important}
+#sec .rtag{color:#86f0ad}#sec .rtag.gold{color:#ffd54a}

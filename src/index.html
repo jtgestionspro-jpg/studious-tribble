@@ -215,7 +215,7 @@
   <div class="sec" id="sec" hidden>
     <div class="sech"><span id="sec-tag">2e CHANCE</span><b id="sec-title"></b></div>
     <p id="sec-txt" style="margin:8px 0 12px"></p>
-    <div class="pod" id="spod"></div>
+    <div id="slist"></div><div class="pod" id="spod"></div>
     <div class="chips" id="schips"></div>
     <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap"><button class="btn" id="sec-save" type="button">Valider</button><label class="allck" id="allck2" hidden><input type="checkbox" class="allin"><span>Mêmes choix dans <b class="alln"></b></span></label><span id="smsg" style="font-weight:700"></span></div>
   </div>
@@ -231,11 +231,13 @@
   <div class="steps" id="steps"></div>
   <div id="st2" hidden>
     <p class="ask" id="st2-ask"></p>
-    <div class="tools"><input id="q" type="search" autocomplete="off"><button class="pill" id="mode" type="button" aria-pressed="false">Vue grille</button><button class="pill" id="mine" type="button" aria-pressed="false">Mes choix</button></div>
+    <div class="vmodes" role="group" aria-label="Affichage"><button class="pill" type="button" data-vmode="list" aria-pressed="true">📝 Mon classement</button><button class="pill" type="button" data-vmode="run" aria-pressed="false">Défilé</button><button class="pill" type="button" data-vmode="grid" aria-pressed="false">Grille</button></div>
+    <div class="tools"><input id="q" type="search" autocomplete="off"><button class="pill" id="mine" type="button" aria-pressed="false">Mes choix</button></div>
     <a class="ph" id="photos" target="_blank" rel="noopener" style="display:inline-block;margin:-4px 0 10px" hidden></a>
     <div class="tray" id="tray"></div>
     <div id="runbox"><div class="runway" id="run"></div><div class="rnav"><button class="back" id="rprev" type="button" aria-label="Précédent">‹</button><span id="rcount"></span><button class="back" id="rnext" type="button" aria-label="Suivant">›</button></div></div>
     <div class="grid" id="g-play" hidden></div>
+    <div id="rlistbox" hidden></div>
   </div>
   <div id="st3" hidden>
     <p class="ask">Ton podium</p>
