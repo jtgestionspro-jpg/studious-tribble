@@ -498,3 +498,18 @@ body.land #auth{box-shadow:0 14px 40px rgba(22,55,212,.22);border:2px solid colo
 .adminhead b{font:700 26px/1.1 var(--fd)}.adminhead p{margin:0;font-weight:600;font-size:14px;opacity:.95}.adminhead p b{font:inherit;font-weight:900;color:var(--gold)}
 .big.admin{background:linear-gradient(135deg,#1a1a2e,#3a2a6e);border:2px solid var(--gold)}
 #leaguepart[hidden]{display:none}
+.chsw{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:5px;margin-bottom:12px}
+.chsw[hidden]{display:none}
+.chsw button{all:unset;cursor:pointer;text-align:center;padding:10px 8px;border-radius:999px;font-weight:900;font-size:14px;color:var(--mute)}
+.chsw button[aria-selected=true]{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(22,55,212,.3)}
+.myl{display:grid;gap:10px;margin-bottom:14px}
+.mylg{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:4px;padding:14px 16px;border-radius:var(--r);background:var(--card);border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
+.mylg:active{transform:scale(.99)}.mylg:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.mylg.new{border-color:var(--red);box-shadow:0 4px 0 color-mix(in srgb,var(--red) 50%,transparent)}
+.mylg .mt{display:flex;align-items:center;justify-content:space-between;gap:8px}.mylg .mt b{font:700 20px/1.15 var(--fd)}
+.mylg small{color:var(--mute);font-weight:800}
+.mylg .lm{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mylg .lm i{font-style:normal;color:var(--mute);font-weight:600}
+.mylg .go{font-weight:900;color:var(--blue2);font-size:13px}
+.dot{font-style:normal;background:var(--red);color:#fff;border-radius:999px;padding:3px 10px;font-weight:900;font-size:12px;animation:pop .4s both}
+.nbadge.on{position:static;display:inline-grid;vertical-align:middle;margin-left:6px}
+.panel h2.dh::after{content:none}

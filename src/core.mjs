@@ -128,7 +128,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     const rows=await store.exportAccounts();
     return {status:200,data:{now,users:rows.map(r=>({email:r.email,first:r.first,last:r.last,optin:!!r.optin,created:Number(r.created),leagues:Number(r.leagues)})).sort((a,b)=>b.created-a.created)}};
    }
-   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:(await store.leaguesOf(acc.id)).filter(l=>l.id!==GLOBAL),public:{id:GLOBAL,name:PUBLIC_NAME},custom:!!opts.customEvents||isOwner(acc)}};
+   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>l.id!==GLOBAL).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id;return {...l,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:PUBLIC_NAME},custom:!!opts.customEvents||isOwner(acc)}};
    if(method==='POST'&&action==='account'){
     const first=body.first===undefined?acc.first:clean(body.first,40),last=body.last===undefined?acc.last:clean(body.last,40);
     if(!first||!last)throw fail(400,'Indique ton prénom et ton nom.');
@@ -169,7 +169,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    // Chat : seulement les messages récents, pour un rafraîchissement rapide et léger.
    if(method==='GET'&&action==='chat'){
     const posts=await store.posts(m.league,60);
-    return {status:200,data:{now,posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()}};
+    return {status:200,data:{now,me:m.id,posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()}};
    }
    if(method==='GET'&&action==='state')return {status:200,data:await state(m,now,acc)};
    // Règle de la ligue : l'organisateur la change tant qu'aucun événement officiel n'a commencé.

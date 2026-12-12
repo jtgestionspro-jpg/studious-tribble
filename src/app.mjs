@@ -304,15 +304,19 @@ function renderUnread(){
  const seen=+(store.get(seenKey())||0),n=posts.filter(p=>p.member!==S.data.me.id&&p.created>seen).length;
  b.hidden=!n;b.textContent=n>9?'9+':String(n);
 }
+/** Forum affiché : celui de la ligue, ou le forum général de l'appli. */
+const forumMode=()=>S.chat==='forum'&&!!me?.public&&!S.data.league?.public&&!S.demo;
 function renderChat(){
- const posts=S.data.posts||[],box=$('#posts');
+ const fm=forumMode(),posts=(fm?S.forum?.posts:S.data.posts)||[],meId=fm?S.forum?.me:S.data.me.id,box=$('#posts');
+ $('#chsw').hidden=!!S.data.league?.public||!!S.demo||!me?.public;
+ document.querySelectorAll('[data-chat]').forEach(b=>b.setAttribute('aria-selected',String((b.dataset.chat==='forum')===fm)));
  const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<80,lastId=box.dataset.last||'',newLast=posts[posts.length-1]?.id||'';
- const pub=!!S.data.league?.public;$('#chat-title').textContent=pub?'Le forum de Qui l’emporte ?':'Le chat de la ligue';
- $('#chat-sub').textContent=S.data.players+' membre'+(S.data.players>1?'s':'')+(pub?' · ouvert à tous les joueurs':' · visible seulement par la ligue');
+ const pub=!!S.data.league?.public||fm;$('#chat-title').textContent=pub?'Le forum général de Qui l’emporte ?':'Le forum de « '+S.data.league.name+' »';
+ $('#chat-sub').textContent=pub?'Ouvert à tous les joueurs de l’appli':S.data.players+' membre'+(S.data.players>1?'s':'')+' · visible seulement par la ligue';
  let html='',prevDay='',prev=null;
  for(const p of posts){
   const day=dayOf(p.created);if(day!==prevDay){html+='<div class="day"><span>'+esc(day)+'</span></div>';prevDay=day;prev=null;}
-  const me=p.member===S.data.me.id,can=me||isAdmin(),grouped=prev&&prev.member===p.member&&p.created-prev.created<5*60e3;
+  const me=p.member===meId,can=me||(fm?isOwner():isAdmin()),grouped=prev&&prev.member===p.member&&p.created-prev.created<5*60e3;
   const ask=S.delAsk==='post:'+p.id;
   html+='<div class="msg'+(me?' me':'')+(grouped?' grp':'')+'">'+(me?'':grouped?'<span class="av-sp"></span>':av(p.nick,p.member))+
    '<div class="bub2">'+(me||grouped?'':'<b style="color:'+hue(p.member)+'">'+esc(p.nick)+'</b>')+'<p>'+esc(p.body)+'</p><time>'+hm(p.created)+'</time>'+
@@ -321,15 +325,16 @@ function renderChat(){
  }
  box.innerHTML=html||'<p class="empty">Aucun message pour le moment. Lance la discussion !</p>';
  box.dataset.last=newLast;
- const mineNew=posts[posts.length-1]?.member===S.data.me.id;
+ const mineNew=posts[posts.length-1]?.member===meId;
  if(atEnd||!lastId||mineNew)box.scrollTop=box.scrollHeight;else if(newLast!==lastId)$('#chat-new').hidden=false;
- renderUnread();
+ if(!fm)renderUnread();
 }
 /** Récupère seulement les messages : toutes les 3 s sur l'onglet Chat, sinon toutes les 20 s. */
 async function pollChat(){
  if(!S.data||document.hidden||S.busy)return;
+ if(forumMode()){try{const d=await call('GET','chat',{league:me.public.id});const a=S.forum?.posts||[];S.forum=d;if(S.cur==='salon'&&(a.length!==d.posts.length||a[a.length-1]?.id!==d.posts[d.posts.length-1]?.id))renderChat();}catch{}}
  try{const d=await call('GET','chat',{league:S.lid});const a=S.data.posts||[];
-  if(a.length!==d.posts.length||a[a.length-1]?.id!==d.posts[d.posts.length-1]?.id||a[0]?.id!==d.posts[0]?.id){S.data.posts=d.posts;if(S.cur==='salon')renderChat();else renderUnread();}}
+  if(a.length!==d.posts.length||a[a.length-1]?.id!==d.posts[d.posts.length-1]?.id||a[0]?.id!==d.posts[0]?.id){S.data.posts=d.posts;if(S.cur==='salon'&&!forumMode())renderChat();else renderUnread();}}
  catch{}
 }
 const DEMO_REPLIES=['Haha, on verra samedi 😏','Moi je mise tout sur la Normandie 👑','Pas d’accord du tout !','Trop hâte du direct 🔥','Ton podium est osé…','Je change mes 12 ce soir je crois 😂'];
@@ -522,7 +527,9 @@ function renderLobby(){
  $('#acct-mail').textContent='Connecté avec '+a.email;
  $('#ownerbox').hidden=!a.owner;$('#ownercard').hidden=!a.owner;if(a.owner&&!S.users)loadUsers();
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-optin').checked=a.optin;}
- $('#myleagues').innerHTML=me.leagues.length?'<h3 class="dh">▶ Continue dans ta ligue</h3><div class="saved">'+me.leagues.map(l=>'<button type="button" class="lg" data-league="'+esc(l.id)+'"><span>'+esc(l.name)+'</span><small>'+(l.role==='admin'?'organisation':'joueur')+' · '+esc(l.nick)+'</small></button>').join('')+'</div>':'';
+ const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
+ const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
+ $('#myleagues').innerHTML=me.leagues.length?'<h2 class="dh">🏆 Mes ligues'+(me.leagues.some(unread)?' <span class="nbadge on">'+me.leagues.filter(unread).length+'</span>':'')+'</h2><div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Prono · Classement · Forum →</span></button>';}).join('')+'</div>':'';
  $('#rule-desc').textContent=BAR[$('[name=rule]:checked')?.value||'potes'].desc;
 }
 async function loadMe(){
@@ -627,7 +634,7 @@ document.addEventListener('click',async e=>{
   S.adm.rank=S.adm.rank.map(x=>l.includes(x)?x:'');S.admDirty=true;$('#amsg').textContent='';renderAdmin();return;}
  const ph=t.closest('[data-phase]');if(ph){await writeResults(ev,ev.results,ph.dataset.phase,'Étape enregistrée.');$('#amsg').textContent='C’est noté.';return;}
  const rp2=t.closest('[data-rmpost]');
- if(rp2){const id=rp2.dataset.rmpost;if(S.delAsk!=='post:'+id){S.delAsk='post:'+id;renderChat();return;}S.delAsk=null;await act('DELETE','post',{id},'Message retiré.');return;}
+ if(rp2){const id=rp2.dataset.rmpost;if(S.delAsk!=='post:'+id){S.delAsk='post:'+id;renderChat();return;}S.delAsk=null;if(forumMode()){try{await call('DELETE','post',{league:me.public.id,id});await pollChat();say('Message retiré.');}catch(e){say(e.message,true);}return;}await act('DELETE','post',{id},'Message retiré.');return;}
  const tp=t.closest('[data-tpl]');if(tp){openEd(null,TEMPLATES.find(x=>x.key===tp.dataset.tpl));return;}
  const edb=t.closest('[data-edit]');if(edb){openEd(events().find(x=>x.id===edb.dataset.edit));return;}
  if(t.closest('[data-addmf]')){await act('POST','event',{ref:MF.id},'Miss France 2027 ajouté à la ligue.');return;}
@@ -687,6 +694,7 @@ $('#ed-cancel').addEventListener('click',()=>{$('#ed').hidden=true;S.ed=null;});
 $('#message').addEventListener('input',e=>{const t=e.target,n=t.value.length;$('#mcount').textContent=n>300?n+' / 400':'';t.style.height='';t.style.height=Math.min(t.scrollHeight,140)+'px';});
 async function sendPost(){
  const m=$('#message'),v=m.value.trim();if(!v)return;
+ if(forumMode()){try{await call('POST','post',{league:me.public.id,message:v});m.value='';$('#mcount').textContent='';m.style.height='';m.focus();await pollChat();}catch(e){say(e.message,true);}return;}
  if(await act('POST','post',{message:v})){m.value='';$('#mcount').textContent='';m.style.height='';m.focus();
   if(S.demo&&S.bots.length){const b=S.bots[Math.floor(Math.random()*S.bots.length)];setTimeout(async()=>{await S.demo('POST','post',{league:S.lid,message:DEMO_REPLIES[Math.floor(Math.random()*DEMO_REPLIES.length)]},b.token);pollChat();},1400+Math.random()*1200);}}
 }
@@ -788,3 +796,7 @@ document.addEventListener('click',async e=>{
  if(navigator.share){try{await navigator.share({title:'Qui l’emporte ?',text,url});return;}catch(err){if(err?.name==='AbortError')return;}}
  window.open('https://wa.me/?text='+encodeURIComponent(text+url),'_blank','noopener,noreferrer');
 });
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-chat]');if(!b||!S.data)return;S.chat=b.dataset.chat;$('#posts').dataset.last='';renderChat();pollChat();});
+
+setInterval(()=>{if(me&&!S.data&&!S.demo&&!document.hidden&&!$('#lobby').hidden)loadMe().catch(()=>{});},20000);
