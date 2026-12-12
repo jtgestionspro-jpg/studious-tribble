@@ -145,6 +145,9 @@ export function checkPick(ev,kind,data,old,now){
   if(!secOpen(ev,now))throw Object.assign(Error('Le top 5 est fermé (30 min après l’annonce des 12).'),{status:409});
   const r=uniq(data?.second,x=>ev.results.qual.includes(x),ev.k);
   if(r.length!==ev.k)throw bad('Classe '+ev.k+' noms parmi les '+ev.qual+' annoncés.');
+  // Top 5 déjà validé : on peut seulement changer l'ordre de ces 5, pas en prendre d'autres.
+  const was=(old?.second||[]).filter(x=>ev.results.qual.includes(x));
+  if(was.length===ev.k&&(r.some(x=>!was.includes(x))))throw bad('Tu as déjà validé tes '+ev.k+' : tu peux seulement changer leur ordre.');
   return {...(old||{qual:[],rank:[],bonus:{}}),second:r};
  }
  if(isLocked(ev,now))throw Object.assign(Error('Les pronos sont fermés pour cet événement.'),{status:409});

@@ -213,12 +213,13 @@ function renderQs(){
 function renderSec(){
  const box=$('#sec');box.hidden=!secShown();if(box.hidden)return;
  const ev=E(),r=ev.results,ed=secOpen(ev,now()),p=mine(ev),pt=ev.bareme==='potes';
- if(!S.sec.dirty){const sv0=(p?.second||[]).filter(x=>r.qual.includes(x)),pq=(p?.qual||[]).filter(x=>r.qual.includes(x)&&!sv0.includes(x));S.sec.order=[...sv0,...pq,...r.qual.filter(x=>!sv0.includes(x)&&!pq.includes(x))];S.sec.rank=S.sec.order.slice(0,ev.k);S.sec.slot=0;}
+ if(!S.sec.dirty){const sv0=(p?.second||[]).filter(x=>r.qual.includes(x)),pq=(p?.qual||[]).filter(x=>r.qual.includes(x)&&!sv0.includes(x));S.sec.order=sv0.length===ev.k?[...sv0]:[...sv0,...pq,...r.qual.filter(x=>!sv0.includes(x)&&!pq.includes(x))];S.sec.rank=S.sec.order.slice(0,ev.k);S.sec.slot=0;}
  const lost=(p?.rank||[]).filter(x=>x&&!r.qual.includes(x)).length;
  $('#sec-tag').textContent=pt?'ÉTAPE 2':'2e CHANCE';
  $('#sec-title').textContent=ed?'Les '+ev.n+' sont tombés !':pt?'Finalistes enregistrés':'2e chance fermée';
  $('#sec-txt').textContent=pt?(ed?'Choisis tes '+ev.k+' finalistes parmi les vrais '+ev.qual+', directement dans l’ordre. Chaque finaliste trouvé rapporte 2 pts s’il était dans ta liste de départ, 1 sinon, puis '+Array.from({length:ev.k},(_,i)=>rp(i)).join(', ')+' pts pour chaque place exacte. Bonus : +1 par finaliste déjà dans tes 12. '+(r.secUntil?'⏳ Ça ferme à '+hhmm(r.secUntil)+' ('+SEC_MIN+' min après l’annonce des 12).':'Ça ferme '+SEC_MIN+' min après l’annonce des 12.'):'C’est fermé. Ta liste est enregistrée, place au suspense.')
   :ed?(lost?'Aïe, '+lost+(lost>1?' noms de ton podium sont éliminés. ':' nom de ton podium est éliminé. '):'')+'Refais ton podium avec les vrais '+ev.qual+'. Ça rapporte moitié moins que ton prono d’avant, et on garde ton meilleur des deux.':'Tes deux podiums sont enregistrés, on garde le meilleur.';
+ if(ed&&pt)$('#sec-txt').textContent='⚠️ À METTRE DANS L’ORDRE : 1re = Miss France, puis 2e, 3e, 4e, 5e. '+((p?.second||[]).filter(x=>r.qual.includes(x)).length===ev.k?'🔒 Tu as déjà validé tes '+ev.k+' : tu peux seulement changer leur ordre. ':'')+$('#sec-txt').textContent;
  const t5=S.sec.rank;
  const mk=new Set(p?.qual||[]),hit=r.qual.filter(x=>mk.has(x)).length;
  $('#slist').innerHTML='<p class="rhelp">'+(p?.qual?.length?'Tu avais trouvé <b>'+hit+' / '+r.qual.length+'</b> : <span style="color:#22a55a;font-weight:800">en vert</span> celles qui étaient dans tes 12, <span style="color:#6b7080;font-weight:800">en gris</span> les autres. ':'')+(ed?'Classe-les de 1 à '+r.qual.length+' (⠿ ou ▲ ▼) : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre.':'')+'</p>'+rankList(S.sec.order||[],ev,{cut:r.qual.length,gold:ev.k,dis:!ed,key:'s',goldTxt:'👑 Ton top '+ev.k+' (finalistes, dans l’ordre)',restTxt:'La suite de ton classement',mark:p?.qual?.length?mk:null});
@@ -1027,7 +1028,7 @@ async function loadHomeMiss(){
   const rest=saved.filter(id=>all.includes(id)&&!q2.includes(id));
   const order=same?S.hm.order:[...q2,...rest,...all.filter(id=>!q2.includes(id)&&!rest.includes(id))];
   const r=ev.results,sv=(p?.second||[]).filter(x=>r.qual.includes(x)),pq=q.filter(x=>r.qual.includes(x)&&!sv.includes(x));
-  const sorder=same&&S.hm.sorder?.length?S.hm.sorder:[...sv,...pq,...r.qual.filter(x=>!sv.includes(x)&&!pq.includes(x))];
+  const sorder=same&&S.hm.sorder?.length?S.hm.sorder:sv.length===ev.k?[...sv]:[...sv,...pq,...r.qual.filter(x=>!sv.includes(x)&&!pq.includes(x))];
   S.hm={ev,rule,lid,p,order,sorder,ok,sel:same&&S.hm.sel?S.hm.sel:new Set(q),dirty:same,now:d.now,base:Date.now()};renderHomeMiss();
  }catch(e){$('#hm-list').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
 }
@@ -1036,7 +1037,7 @@ function renderHomeMiss(){
  const mk=new Set(H.p?.qual||[]),o=sameRule(H.rule,H.lid);
  {const rx=$('#hm-rx');if(rx.dataset.k!==H.rule){rx.dataset.k=H.rule;rx.innerHTML=ruleX(H.rule,{mini:true});}}
  $('#hm-sub').innerHTML=(ex?'<b>Avant 22 h</b> : donne ton top 12 dans l’ordre, du 1er au 12e. Tes <b>'+ev.k+' premières</b> sont ton podium (Miss France, puis ses dauphines). À 22 h, c’est figé.'
-  :tour2?'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! '+(ev.results.secUntil?'<b class="secleft">⏳ Tu as jusqu’à '+hhmm(ev.results.secUntil)+' ('+Math.max(1,Math.ceil((ev.results.secUntil-t)/6e4))+' min)</b>. ':'')+'Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
+  :tour2?'<span class="ordwarn">⚠️ À METTRE DANS L’ORDRE : 1re = Miss France, puis 2e, 3e, 4e, 5e</span>'+(H.sorder.length===ev.k?'<span class="ordlock">🔒 Tu as déjà validé tes '+ev.k+' Miss : tu peux seulement changer leur <b>ordre</b> avec ▲▼, puis ✅ Valider.</span>':'')+'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! '+(ev.results.secUntil?'<b class="secleft">⏳ Tu as jusqu’à '+hhmm(ev.results.secUntil)+' ('+Math.max(1,Math.ceil((ev.results.secUntil-t)/6e4))+' min)</b>. ':'')+'Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
   :'<b>En live, jusqu’à '+hhmm(ev.lockAt)+'</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. <b>L’ordre de tes 12 ne compte pas</b> pour les points : mets juste tes favorites en haut, ça préparera ton top 5.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>')+(!tour2&&!ex&&open?'<span class="hmwarn">⚠️ Attention : '+hhmm(ev.lockAt)+' est une heure <b>estimée</b> (annonce des 12 à la télé), ça peut fermer plus tôt. Par sécurité, valide tes 12 avant '+hhmm(ev.lockAt-15*6e4)+'.</span>':'');
  $('#hm-list').innerHTML=tour2?rankList(H.sorder,ev,{cut:ev.results.qual.length,gold:ev.k,key:'hs',goldTxt:'👑 Ton top '+ev.k+' (finalistes)',restTxt:'La suite',mark:mk.size?mk:null})
   :ex?rankList(H.order,ev,{cut:ev.n,gold:ex?ev.k:0,dis:!open,key:'hq',goldTxt:'👑 Ton podium',restTxt:'Qualifiées'})
