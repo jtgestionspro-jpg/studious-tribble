@@ -844,3 +844,28 @@ body.forum-open #gnav{z-index:80}
 #pubplay{margin:8px 0 12px;width:100%}#pubplay[hidden]{display:none}
 #gfilt{flex-wrap:wrap}
 #gfilt{display:flex;flex-wrap:wrap;gap:6px}#gfilt button{flex:0 0 auto;width:auto}
+
+/* V26 : onglet Mes Miss */
+.hmact{position:sticky;bottom:calc(var(--navh,64px) + 10px + env(safe-area-inset-bottom));z-index:4;margin-top:14px;padding:10px;border-radius:20px;background:color-mix(in srgb,var(--card,#fff) 94%,transparent);box-shadow:0 8px 30px rgba(0,20,90,.18);display:flex;flex-direction:column;gap:8px}
+.hmact[hidden]{display:none}.hmact .btn{width:100%}.hmact .allck{order:0;padding:0 4px}
+.hmok{margin-top:12px;padding:12px;border-radius:14px;background:#ecfbf1;border:2px solid #22a55a55;line-height:1.5}
+#hm-list .rlist{margin-top:8px}
+
+.hmcta{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:16px;margin:0 0 12px;border-radius:20px;color:#fff;background:linear-gradient(135deg,#2541d6,#7a2ff0 60%,#e11d48);box-shadow:0 10px 28px rgba(37,65,214,.35)}
+.hmcta i{font-style:normal;font-size:2rem}.hmcta span{flex:1;display:flex;flex-direction:column;gap:2px}.hmcta b{font-size:1.15rem}.hmcta small{opacity:.9;font-size:.85rem}.hmcta em{font-style:normal;font-size:1.4rem;font-weight:800}
+
+/* V27 : ligues en lignes */
+.llist{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.lrow{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:16px;background:var(--card,#fff);border:2px solid var(--line,#dde)}
+.lrow.gen{border-color:var(--blue2,#2541d6)}.lrow.new{border-color:var(--red,#e11d48)}
+.lrow .av{width:40px;height:40px;flex:none}
+.lx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.lx b{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lx small{font-size:.78rem;color:var(--mute,#556);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.lx .lm{font-weight:600}
+.lgo{font-style:normal;font-size:1.5rem;font-weight:800;color:var(--blue2,#2541d6)}
+.lrow .dot{font-style:normal}
+.lh{margin:6px 0 8px}
+.hpane .rrow{gap:6px;padding:5px 6px}.hpane .rmv{width:30px;height:30px}.hpane .rrow em{min-width:1.3em;font-size:.9rem}.hpane .rh{padding:4px 1px;font-size:1.1rem}.hpane .rrow .av{width:30px;height:30px}
+.hmact{padding:8px 10px;gap:6px}.hmact .allck{font-size:.8rem}
+@media (max-width:420px){#home{padding-left:10px;padding-right:10px}}
+.hmact label.allck,.act label.allck{display:flex;flex-direction:row;align-items:center;grid-template-columns:none}.hmact label.allck[hidden]{display:none}
