@@ -1226,3 +1226,23 @@ async function bakDownload(){const box=$('#bakres');box.innerHTML='<p class="mut
  }catch(e){box.innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
 }
 document.addEventListener('click',e=>{if(e.target.closest('#bakdl'))bakDownload();if(e.target.closest('#bakchk'))bakCheck(false);if(e.target.closest('#bakfix')&&confirm('Remettre ces votes tels qu’ils sont dans le journal ?'))bakCheck(true);});
+
+/* Admin : saisir le top 5 d'un joueur. */
+const APK={};
+async function apkLeagues(){const sel=$('#apk-l');if(!sel||sel.dataset.ok)return;try{const d=await call('GET','leagues');sel.dataset.ok='1';
+ sel.innerHTML='<option value="">Choisis la ligue…</option><option value="'+esc(d.general.id)+'">Ligue générale</option>'+d.leagues.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' ('+l.players+')</option>').join('');}catch(e){$('#apk-box').textContent=e.message;}}
+async function apkLoad(){const lid=$('#apk-l').value,box=$('#apk-box');if(!lid){box.innerHTML='';return;}box.innerHTML='<p class="mute">…</p>';
+ try{const d=await call('GET','adminpick',{league:lid});Object.assign(APK,{d,member:'',sel:[]});apkRender();}catch(e){box.innerHTML='<p class="mute">'+esc(e.message)+'</p>';}}
+function apkRender(){const {d}=APK,box=$('#apk-box');const N=Object.fromEntries(d.cands),nm2=id=>N[id]||id;
+ if(d.ann.length<12){box.innerHTML='<p class="mute">Saisis d’abord les 12 annoncées.</p>';return;}
+ let h='<div class="chrow"><select id="apk-m" aria-label="Joueur"><option value="">Choisis le joueur…</option>'+d.players.map(p=>'<option value="'+esc(p.member)+'"'+(p.member===APK.member?' selected':'')+'>'+esc(p.nick)+(p.second.length?' · top 5 fait':' · ⏳ pas de top 5')+'</option>').join('')+'</select></div>';
+ const p=d.players.find(x=>x.member===APK.member);
+ if(p){h+=(p.second.length?'<p class="mute">Son top 5 actuel : '+p.second.map((id,i)=>(i+1)+'. '+esc(nm2(id))).join(' · ')+'</p>':'')
+  +'<p><b>Touche 5 Miss dans l’ordre</b> ('+APK.sel.length+'/'+d.k+') :</p><div class="pkg">'+d.ann.map(id=>{const i=APK.sel.indexOf(id);return '<button type="button" class="pk'+(i>=0?' on':'')+'" data-apk="'+esc(id)+'">'+(i>=0?(i+1)+'. ':'')+esc(nm2(id))+(p.qual.includes(id)?' <small>★ dans ses 12</small>':'')+'</button>';}).join('')+'</div>'
+  +'<button class="btn sm" type="button" id="apk-save"'+(APK.sel.length===d.k?'':' disabled')+'>✅ Enregistrer le top 5 de '+esc(p.nick)+'</button>';}
+ box.innerHTML=h;}
+document.addEventListener('change',e=>{if(e.target.id==='apk-l')apkLoad();if(e.target.id==='apk-m'){APK.member=e.target.value;APK.sel=[];apkRender();}});
+document.addEventListener('toggle',e=>{if(e.target.id==='admapk'&&e.target.open)apkLeagues();},true);
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-apk]');if(b){const id=b.dataset.apk,i=APK.sel.indexOf(id);if(i>=0)APK.sel.splice(i,1);else if(APK.sel.length<APK.d.k)APK.sel.push(id);apkRender();return;}
+ if(e.target.closest('#apk-save')){const p=APK.d.players.find(x=>x.member===APK.member);if(!p||!confirm('Enregistrer ce top 5 pour '+p.nick+' ?'))return;
+  try{await call('POST','adminpick',{league:APK.d.league,member:APK.member,second:APK.sel});say('Top 5 de '+p.nick+' enregistré.');await apkLoad();APK.member=p.member;apkRender();}catch(err){say(err.message,true);}}});

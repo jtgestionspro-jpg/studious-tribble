@@ -295,6 +295,21 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     const cur=[];for(const r of await globals(now))for(const x of await store.eventEntries(r.id))cur.push({event:r.id,league:x.league,leagueName:x.league===GLOBAL?'Ligue générale':names.get(x.league)||x.league,account:x.account,nick:x.nick||x.mnick,name:(x.first||'')+' '+(x.last||''),data:x.data});
     return {status:200,data:{at:now,counts:{current:cur.length,snaps:snaps.length,log:log.length},current:cur,snaps,log}};
    }
+   // Admin de l'appli : saisir le top 5 d'un joueur qui ne l'a pas fait (dans une ligue précise).
+   if(action==='adminpick'){
+    if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
+    const lid=typeof body.league==='string'?body.league:'';const L=lid&&await store.league(lid);if(!L)throw fail(404,'Ligue introuvable.');
+    const {ev,row}=await evFor({id:'',league:lid},MF_GLOBAL.id);const mem=await store.members(lid);
+    if(method==='GET'){const out=[];for(const x of mem){const e=await store.entry(x.id,ev.id,lid);out.push({member:x.id,nick:x.nick,qual:e?.qual||[],second:e?.second||[]});}
+     return {status:200,data:{league:lid,name:lid===GLOBAL?'Ligue générale':L.name,ann:ev.results.qual,k:ev.k,cands:ev.cands.map(c=>[c[0],c[2]]),players:out}};}
+    const x=mem.find(y=>y.id===body.member);if(!x)throw fail(404,'Joueur introuvable dans cette ligue.');
+    const ann=ev.results.qual;if(ann.length!==ev.n)throw fail(409,'Saisis d’abord les '+ev.n+' annoncées.');
+    const sec=Array.isArray(body.second)?[...new Set(body.second)].filter(id=>ann.includes(id)):[];if(sec.length!==ev.k)throw fail(400,'Choisis '+ev.k+' Miss différentes parmi les '+ev.n+' annoncées.');
+    const old=await store.entry(x.id,ev.id,lid),data={...(old||{qual:[],rank:[],bonus:{}}),second:sec};
+    if(!await store.putEntry(x.id,ev.id,data,now,{phase:row.phase,lockAfter:-1},lid))throw fail(409,'Échec, réessaie.');
+    await journal({id:x.id,league:lid,nick:x.nick,account:null},ev.id,data,now,'admin');
+    return {status:200,data:{saved:true,nick:x.nick}};
+   }
    if(action==='restore'){
     if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
     const fix=method==='POST'&&body.fix===true,out=[];let ok=0,diff=0,fixed=0,gone=0;
