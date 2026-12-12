@@ -351,6 +351,7 @@ function ptsTable(){
   +'<tr class="ph"><th colspan="2">② Ton top 5 <small>(30 min après l’annonce des 12)</small></th></tr>'
   +tr('Finaliste trouvée, <b>déjà dans tes 12</b>','+2 pts')
   +tr('Finaliste trouvée, pas dans tes 12','+1 pt')
+  +tr('<i>Bonne place = même place que le vrai classement, <b>qu’elle soit dans tes 12 ou pas</b></i>','—','mt')
   +tr('Bonne place : 1re (Miss France)','+'+RP[0]+' pts','gd')
   +tr('Bonne place : 2e','+'+RP[1]+' pts','gd')
   +tr('Bonne place : 3e','+'+RP[2]+' pts','gd')
