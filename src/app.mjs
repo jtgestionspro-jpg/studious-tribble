@@ -20,7 +20,7 @@ const store={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},se
 let session=/^[0-9a-f]{64}$/.test(store.get(KEY)||'')?store.get(KEY):'';
 let me=null;
 
-const S={token:'',lid:'',demo:null,bots:[],data:null,clientBase:0,view:null,draft:{qual:[],rank:[],bonus:{},ans:{}},dirty:false,editing:false,step:1,slot:0,q:'',onlyMine:false,mode:'run',
+const S={gjob:0,token:'',lid:'',demo:null,bots:[],data:null,clientBase:0,view:null,draft:{qual:[],rank:[],bonus:{},ans:{}},dirty:false,editing:false,step:1,slot:0,q:'',onlyMine:false,mode:'run',
  adm:null,admDirty:false,sec:{rank:[],slot:0,dirty:false},season:false,ed:null,delAsk:null,busy:0,job:0,cur:'jouer'};
 const now=()=>S.data?S.data.now+Math.max(0,Date.now()-S.clientBase):Date.now();
 let alertTimer;
@@ -307,14 +307,19 @@ function renderUnread(){
  b.hidden=!n;b.textContent=n>9?'9+':String(n);const b2=$('#unread2');b2.hidden=b.hidden;b2.textContent=b.textContent;
 }
 /** Forum affiché : celui de la ligue, ou le forum général de l'appli. */
-const forumMode=()=>!!me?.public&&!S.demo&&(S.data.league?.public?S.lid!==me.public.id:S.chat==='forum');
+/** Forum affiché : un onglet par ligue du joueur + le forum général. Hors de la ligue ouverte, les messages viennent de S.forum. */
+const chatTarget=()=>{if(S.demo||!me?.public)return S.lid;const ok=id=>id===me.public.id||id===S.lid||me.leagues.some(l=>l.id===id);
+ if(S.chatLid&&ok(S.chatLid))return S.chatLid;return S.data.league?.public?me.public.id:S.lid;};
+const forumMode=()=>chatTarget()!==S.lid;
 function renderChat(){
- const fm=forumMode(),posts=(fm?S.forum?.posts:S.data.posts)||[],meId=fm?S.forum?.me:S.data.me.id,box=$('#posts');
- $('#chsw').hidden=!!S.data.league?.public||!!S.demo||!me?.public;
- document.querySelectorAll('[data-chat]').forEach(b=>b.setAttribute('aria-selected',String((b.dataset.chat==='forum')===fm)));
+ const tg=chatTarget(),fm=tg!==S.lid,fd=fm&&S.forum?.lid===tg?S.forum:null,posts=(fm?fd?.posts:S.data.posts)||[],meId=fm?fd?.me:S.data.me.id,box=$('#posts');
+ const tabs=S.demo||!me?.public?[]:[...me.leagues.map(l=>({id:l.id,t:'🏆 '+l.name})),{id:me.public.id,t:'🌍 Général'}];
+ $('#chsw').hidden=tabs.length<2;
+ if(tabs.length>1)$('#chsw').innerHTML=tabs.map(x=>'<button type="button" role="tab" data-chat="'+esc(x.id)+'" aria-selected="'+(x.id===tg)+'">'+esc(x.t)+'</button>').join('');
  const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<80,lastId=box.dataset.last||'',newLast=posts[posts.length-1]?.id||'';
- const pub=!!S.data.league?.public||fm;$('#chat-title').textContent=pub?'Le forum général de Qui l’emporte ?':'Le forum de « '+S.data.league.name+' »';
- $('#chat-sub').textContent=pub?'Ouvert à tous les joueurs de l’appli':S.data.players+' membre'+(S.data.players>1?'s':'')+' · visible seulement par la ligue';
+ const pub=me?.public&&tg===me.public.id||(!fm&&!!S.data.league?.public),ol=fm&&me.leagues.find(l=>l.id===tg);
+ $('#chat-title').textContent=pub?'Le forum général de Qui l’emporte ?':'Le forum de « '+(ol?ol.name:S.data.league.name)+' »';
+ $('#chat-sub').textContent=pub?'Ouvert à tous les joueurs de l’appli':ol?'Visible seulement par cette ligue':S.data.players+' membre'+(S.data.players>1?'s':'')+' · visible seulement par la ligue';
  let html='',prevDay='',prev=null;
  for(const p of posts){
   const day=dayOf(p.created);if(day!==prevDay){html+='<div class="day"><span>'+esc(day)+'</span></div>';prevDay=day;prev=null;}
@@ -334,7 +339,7 @@ function renderChat(){
 /** Récupère seulement les messages : toutes les 3 s sur l'onglet Chat, sinon toutes les 20 s. */
 async function pollChat(){
  if(!S.data||document.hidden||S.busy)return;
- if(forumMode()){try{const d=await call('GET','chat',{league:me.public.id});const a=S.forum?.posts||[];S.forum=d;if(S.cur==='salon'&&(a.length!==d.posts.length||a[a.length-1]?.id!==d.posts[d.posts.length-1]?.id))renderChat();}catch{}}
+ if(forumMode()){try{const tg=chatTarget(),d=await call('GET','chat',{league:tg});if(tg!==chatTarget())return;const a=S.forum?.lid===tg?S.forum.posts:[];S.forum={...d,lid:tg};if(S.cur==='salon'&&(a.length!==d.posts.length||a[a.length-1]?.id!==d.posts[d.posts.length-1]?.id))renderChat();}catch{}}
  try{const d=await call('GET','chat',{league:S.lid});const a=S.data.posts||[];
   if(a.length!==d.posts.length||a[a.length-1]?.id!==d.posts[d.posts.length-1]?.id||a[0]?.id!==d.posts[0]?.id){S.data.posts=d.posts;if(S.cur==='salon'&&!forumMode())renderChat();else renderUnread();}}
  catch{}
@@ -535,7 +540,26 @@ function goStep(n){S.step=n;renderPlay();window.scrollTo({top:$('#play').getBoun
 /* ---------- Compte, ligues et essai ---------- */
 function authTab(t){for(const k of ['signup','login']){$('#'+k).hidden=k!==t;$('#t-'+k).setAttribute('aria-selected',String(k===t));}}
 function setSession(t){session=t;store.set(KEY,t||null);}
-function homeTab(t){S.htab=t;document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=p.dataset.pane!==t);}
+/* Onglet Général de l'accueil : le classement de tous les pseudos, filtré par règle, ou par une de mes ligues. */
+function renderGFilt(){
+ if(!me)return;const pubs=me.publics||[];if(!S.gsel||![...pubs,...me.leagues].some(x=>x.id===S.gsel))S.gsel=pubs[0]?.id||me.leagues[0]?.id||'';
+ $('#gfilt').innerHTML=pubs.map(p=>'<button type="button" role="tab" data-gsel="'+esc(p.id)+'" aria-selected="'+(p.id===S.gsel)+'">🌍 Règle '+p.rule+'</button>').join('')+me.leagues.map(l=>'<button type="button" role="tab" data-gsel="'+esc(l.id)+'" aria-selected="'+(l.id===S.gsel)+'">🏆 '+esc(l.name)+'</button>').join('');
+}
+async function loadGBoard(){
+ if(!me||S.htab!=='open')return;renderGFilt();const id=S.gsel;if(!id)return;const job=++S.gjob;
+ const pub=(me.publics||[]).find(p=>p.id===id);
+ $('#genter').textContent=pub?'Jouer avec la Règle '+pub.rule+' →':'Entrer dans la ligue →';
+ try{const d=await call('GET','state',{league:id});if(job!==S.gjob)return;
+  const r=d.events.find(x=>x.global)||d.events[0],rows0=(r&&d.boards[r.id])||[],rows=pub?rows0.filter(x=>x.ready):rows0;
+  const res=rows.some(x=>x.pts>0);
+  $('#gsub').textContent=pub?(rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono · Règle '+pub.rule+' · '+BAR[pub.bareme||pub.rule]?.name:'Personne n’a encore joué avec cette règle. Sois le premier !'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue';
+  $('#gboard').classList.toggle('nores',!res);
+  $('#gboard').innerHTML=rows.map((x,i)=>'<li class="row'+(x.id===d.me?.id?' me':'')+'"><div class="top"><span class="rk">'+(res?x.rank:i+1)+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===d.me?.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+(x.ready?'✓ Prono validé':'⏳ Pas encore de prono')+'</div></div><span class="pts">'+(x.pts||0)+'<small>pts</small></span></div></li>').join('');
+ }catch(e){if(job===S.gjob)$('#gsub').textContent=e.message;}
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-gsel]');if(!g)return;S.gsel=g.dataset.gsel;renderGFilt();loadGBoard();});
+$('#genter').addEventListener('click',()=>{if(S.gsel)enter(S.gsel,'jouer');});
+function homeTab(t){const was=S.htab;S.htab=t;if(t==='open'&&(was!=='open'||!$('#gboard').innerHTML))loadGBoard();document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=p.dataset.pane!==t);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-htab]');if(!b)return;homeTab(b.dataset.htab);if(b.closest('.tiles')&&$('#home .evhead'))scrollTo({top:$('#home .evhead').getBoundingClientRect().top+scrollY-70,behavior:'smooth'});if(b.dataset.htab==='create')$('#roomName').focus({preventScroll:true});else if(b.dataset.htab==='join')$('#code').focus({preventScroll:true});});
 document.addEventListener('click',e=>{const a=$('#acctbox');if(a?.open&&!a.contains(e.target))a.open=false;});
 /* Pseudo proposé à l'inscription : « Prénom N. », ou une variante au dé 🎲. Modifiable librement. */
@@ -575,7 +599,7 @@ async function signedIn(t,msg){
  setSession(t);S.token=t;await claimOld();await loadMe();say(msg);window.scrollTo(0,0);
  if(S.pendingCode){$('#code').value=S.pendingCode;S.pendingCode='';await joinLeague();}
 }
-async function enter(id,view){
+async function enter(id,view){S.chatLid='';S.forum=null;
  const seq=++S.job;S.demo=null;S.token=session;S.lid=id;S.data=null;S.view=null;
  try{await refresh();if(seq!==S.job)return;store.set(LAST,id);if(view&&views.includes(view))history.replaceState(null,'','#'+view);showArena();}
  catch(e){if(seq===S.job){S.lid='';if(e.status===401){setSession('');me=null;renderLobby();}say(e.message,true);}}
@@ -661,7 +685,7 @@ document.addEventListener('click',async e=>{
   S.adm.rank=S.adm.rank.map(x=>l.includes(x)?x:'');S.admDirty=true;$('#amsg').textContent='';renderAdmin();return;}
  const ph=t.closest('[data-phase]');if(ph){await writeResults(ev,ev.results,ph.dataset.phase,'Étape enregistrée.');$('#amsg').textContent='C’est noté.';return;}
  const rp2=t.closest('[data-rmpost]');
- if(rp2){const id=rp2.dataset.rmpost;if(S.delAsk!=='post:'+id){S.delAsk='post:'+id;renderChat();return;}S.delAsk=null;if(forumMode()){try{await call('DELETE','post',{league:me.public.id,id});await pollChat();say('Message retiré.');}catch(e){say(e.message,true);}return;}await act('DELETE','post',{id},'Message retiré.');return;}
+ if(rp2){const id=rp2.dataset.rmpost;if(S.delAsk!=='post:'+id){S.delAsk='post:'+id;renderChat();return;}S.delAsk=null;if(forumMode()){try{await call('DELETE','post',{league:chatTarget(),id});await pollChat();say('Message retiré.');}catch(e){say(e.message,true);}return;}await act('DELETE','post',{id},'Message retiré.');return;}
  const tp=t.closest('[data-tpl]');if(tp){openEd(null,TEMPLATES.find(x=>x.key===tp.dataset.tpl));return;}
  const edb=t.closest('[data-edit]');if(edb){openEd(events().find(x=>x.id===edb.dataset.edit));return;}
  if(t.closest('[data-addmf]')){await act('POST','event',{ref:MF.id},'Miss France 2027 ajouté à la ligue.');return;}
@@ -721,7 +745,7 @@ $('#ed-cancel').addEventListener('click',()=>{$('#ed').hidden=true;S.ed=null;});
 $('#message').addEventListener('input',e=>{const t=e.target,n=t.value.length;$('#mcount').textContent=n>300?n+' / 400':'';t.style.height='';t.style.height=Math.min(t.scrollHeight,140)+'px';});
 async function sendPost(){
  const m=$('#message'),v=m.value.trim();if(!v)return;
- if(forumMode()){try{await call('POST','post',{league:me.public.id,message:v});m.value='';$('#mcount').textContent='';m.style.height='';m.focus();await pollChat();}catch(e){say(e.message,true);}return;}
+ if(forumMode()){try{await call('POST','post',{league:chatTarget(),message:v});m.value='';$('#mcount').textContent='';m.style.height='';m.focus();await pollChat();}catch(e){say(e.message,true);}return;}
  if(await act('POST','post',{message:v})){m.value='';$('#mcount').textContent='';m.style.height='';m.focus();
   if(S.demo&&S.bots.length){const b=S.bots[Math.floor(Math.random()*S.bots.length)];setTimeout(async()=>{await S.demo('POST','post',{league:S.lid,message:DEMO_REPLIES[Math.floor(Math.random()*DEMO_REPLIES.length)]},b.token);pollChat();},1400+Math.random()*1200);}}
 }
@@ -830,6 +854,6 @@ document.addEventListener('click',async e=>{
  window.open('https://wa.me/?text='+encodeURIComponent(text+url),'_blank','noopener,noreferrer');
 });
 
-document.addEventListener('click',e=>{const b=e.target.closest('[data-chat]');if(!b||!S.data)return;S.chat=b.dataset.chat;$('#posts').dataset.last='';renderChat();pollChat();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-chat]');if(!b||!S.data)return;S.chatLid=b.dataset.chat;$('#posts').dataset.last='';renderChat();pollChat();b.scrollIntoView({inline:'center',block:'nearest'});});
 
 setInterval(()=>{if(me&&!S.data&&!S.demo&&!document.hidden&&!$('#lobby').hidden)loadMe().catch(()=>{});},20000);

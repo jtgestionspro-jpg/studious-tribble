@@ -106,8 +106,11 @@
       </div>
       <div class="hpane" data-pane="open" hidden>
       <h3 class="dh">🌍 Miss France 2027 · Classement général</h3>
-      <p class="mute">Tous les joueurs de l’appli, sans invitation. Choisis la règle avec laquelle tu veux jouer : un classement général par règle.</p>
-      <div class="pubr pubr2" id="pubr"></div>
+      <div class="gfilt" id="gfilt" role="tablist" aria-label="Filtrer le classement"></div>
+      <p class="mute" id="gsub"></p>
+      <ol class="lb gboard" id="gboard"></ol>
+      <button type="button" class="btn big3" id="genter">Jouer dans ce classement →</button>
+      <div class="pubr pubr2" id="pubr" hidden></div>
       </div>
       <div class="hpane" data-pane="rules" hidden><h3 class="dh">📜 Les règles du jeu</h3><p class="mute">Chaque ligue choisit sa règle à la création. Le classement général existe pour chacune.</p><div id="hrules"></div></div>
       <button type="button" class="btn ghost" data-shareapp>📣 Inviter des amis sur l’appli</button>
