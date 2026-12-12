@@ -33,6 +33,7 @@ export function memoryStore(){
   async events(league){return [...EV.values()].filter(e=>e.league===league).map(copy);},
   async event(league,id){const e=EV.get(id);return e&&e.league===league?copy(e):null;},
   async putEvent(row,rev){const cur=EV.get(row.id);if(rev===null?!!cur:!cur||cur.rev!==rev)return false;EV.set(row.id,copy(row));return true;},
+  async removeMember(league,id){const m=M.get(id);if(!m||m.league!==league)return false;M.delete(id);for(const k of [...EN.keys()])if(k.startsWith(id+'|'))EN.delete(k);for(const k of [...VO.keys()])if(k.startsWith(id+'|'))VO.delete(k);for(let i=PO.length-1;i>=0;i--)if(PO[i].member===id)PO.splice(i,1);return true;},
   async deleteEvent(league,id){const e=EV.get(id);if(!e||e.league!==league)return;EV.delete(id);for(const k of [...EN.keys()])if(k.endsWith('|'+id))EN.delete(k);for(const k of [...VO.keys()])if(k.endsWith('|'+id))VO.delete(k);},
   async entries(league){const ids=new Set([...M.values()].filter(m=>m.league===league).map(m=>m.id));return [...EN.values()].filter(e=>ids.has(e.member)&&EV.has(e.event)).map(copy);},
   async entry(member,event){return copy(EN.get(member+'|'+event)?.data)??null;},

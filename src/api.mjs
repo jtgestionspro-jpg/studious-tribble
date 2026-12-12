@@ -62,6 +62,7 @@ export function sqlStore(db){
    if(rev===null)return !!await run('INSERT OR IGNORE INTO league_events(id,league,ref,def,bareme,lock_at,phase,results,rev,pos,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)',e.id,e.league,...v,e.pos,e.created);
    return !!await run('UPDATE league_events SET ref=?,def=?,bareme=?,lock_at=?,phase=?,results=?,rev=? WHERE id=? AND league=? AND rev=?',...v,e.id,e.league,rev);
   },
+  async removeMember(league,id){await run('DELETE FROM entries WHERE member=?',id);await run('DELETE FROM votes WHERE member=?',id);await run('DELETE FROM posts WHERE member=? AND league=?',id,league);return !!await run('DELETE FROM members WHERE id=? AND league=?',id,league);},
   async deleteEvent(league,id){await run('DELETE FROM league_events WHERE league=? AND id=?',league,id);},
   async entries(league){return (await all('SELECT e.member,e.event,e.data,e.updated FROM entries e JOIN members m ON m.id=e.member WHERE m.league=?',league)).map(r=>({...r,data:parse(r.data,null)}));},
   async entry(member,event){return parse((await one('SELECT data FROM entries WHERE member=? AND event=?',member,event))?.data,null);},
@@ -94,7 +95,7 @@ async function owner(req,env,u,store){
  return new Response('\ufeff'+csv(rows),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="comptes-qui-l-emporte.csv"','cache-control':'no-store'}});
 }
 const ROUTES={'GET /api/health':'health','GET /api/state':'state','GET /api/chat':'chat','POST /api/signup':'signup','POST /api/login':'login','POST /api/logout':'logout',
- 'GET /api/me':'me','GET /api/users':'users','GET /api/leagues':'leagues','POST /api/account':'account','DELETE /api/account':'account','POST /api/claim':'claim','POST /api/create':'create','POST /api/join':'join','POST /api/pick':'pick','POST /api/rules':'rules','POST /api/vote':'vote',
+ 'GET /api/me':'me','GET /api/users':'users','GET /api/leagues':'leagues','POST /api/kick':'kick','POST /api/account':'account','DELETE /api/account':'account','POST /api/claim':'claim','POST /api/create':'create','POST /api/join':'join','POST /api/pick':'pick','POST /api/rules':'rules','POST /api/vote':'vote',
  'POST /api/event':'event','DELETE /api/event':'event','POST /api/results':'results','POST /api/post':'post','DELETE /api/post':'post'};
 /** storeFor(env) choisit le stockage : D1 sur Cloudflare (par défaut), Netlify Blobs sur Netlify. */
 export function createAPI(clock=()=>Date.now(),storeFor=env=>env.DB?sqlStore(env.DB):null){

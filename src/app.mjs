@@ -455,9 +455,10 @@ const phaseList=ev=>ev.format==='q'?[['open','Pronos ouverts'],['show','Pronos f
 /** Réglages d'une ligue : sa règle, son code d'invitation. Pas de liste d'événements. */
 function renderRuleBox(){
  const ev=E(),pub=!!S.data.league.public,box=$('#rulebox'),x=invite(),parts=[];
+ if(!pub&&isAdmin()&&S.data.roster){const R=S.data.roster;parts.push('<h3 class="dh">👥 Les membres ('+R.length+')</h3><ul class="oul mem">'+R.map(p=>'<li><div class="olg"><b>'+esc(p.nick)+(p.id===S.data.me.id?' (toi)':'')+'</b>'+(p.role==='admin'?'<span>👑 organise</span>':S.kickAsk===p.id?'<span><button class="btn sm danger" type="button" data-kick="'+esc(p.id)+'">Confirmer</button> <button class="btn ghost sm" type="button" data-kickno>Annuler</button></span>':'<button class="btn ghost sm" type="button" data-kickask="'+esc(p.id)+'">Retirer</button>')+'</div></li>').join('')+'</ul><p class="mute" style="font-size:13px">Retirer un membre supprime aussi ses pronos et ses messages dans la ligue.</p>');}
  if(!pub&&isAdmin()&&ev&&isSel(ev)&&ev.global){
-  const open=(!locked(ev)&&ev.phase==='open')||isOwner();
-  parts.push('<h3 class="dh">📜 Règle de ta ligue</h3><p class="mute">'+(open?'Tu peux la changer jusqu’à '+hhmm(ev.lockAt)+'. Tous les membres la voient dans l’onglet Règles.':'Miss France a commencé : la règle ne change plus.')+'</p><select data-lrule'+(open?'':' disabled')+'>'+ruleOpts(ev.bareme).map(k=>'<option value="'+k+'"'+(k===ev.bareme?' selected':'')+'>Règle '+(Object.keys(BAR).indexOf(k)+1)+' · '+esc(BAR[k].name)+'</option>').join('')+'</select>');
+  const until=ev.ref===MF.id?Math.min(ev.lockAt,MF.startAt):ev.lockAt,open=(now()<until&&ev.phase==='open')||isOwner();
+  parts.push('<h3 class="dh">📜 Règle de ta ligue</h3><p class="mute">'+(open?'Tu peux la changer jusqu’à '+hhmm(until)+'. Tous les membres la voient dans l’onglet Règles.':'Miss France a commencé : la règle ne change plus.')+'</p><select data-lrule'+(open?'':' disabled')+'>'+ruleOpts(ev.bareme).map(k=>'<option value="'+k+'"'+(k===ev.bareme?' selected':'')+'>Règle '+(Object.keys(BAR).indexOf(k)+1)+' · '+esc(BAR[k].name)+'</option>').join('')+'</select>');
  }
  if(!pub&&x)parts.push('<h3 class="dh">📨 Inviter dans la ligue</h3><p>Code : <b class="code">'+esc(x.code)+'</b></p><div class="acts"><button class="btn sm" type="button" data-inv="wa">Inviter sur WhatsApp</button><button class="btn ghost sm" type="button" data-inv="copy">Copier le lien</button></div>');
  if(ev&&!canManage(ev))parts.push('<p class="mute">⭐ Les résultats de '+esc(ev.name)+' sont saisis par l’équipe de Qui l’emporte ? pour toutes les ligues : tu n’as rien à faire, profite de la soirée !</p>');
@@ -494,14 +495,16 @@ function renderAdmin(){
  if(!canAdmin())return;renderEvAdmin();renderRuleBox();
  const ev=E(),mine=canManage(ev);
  // Admin de l'appli sur un événement officiel : les résultats et le chrono passent en tête, valables pour toutes les ligues.
- const top=isOwner()&&!!ev?.global,pub=!!S.data.league.public;
+ // La saisie officielle (chrono, tours, résultats) n'existe que dans 👑 Admin → Ligue générale. Dans une ligue : Réglages = invitation, règle, membres.
+ const top=isOwner()&&!!ev?.global&&S.data.league.id===me?.public?.id,pub=!!S.data.league.public;
  $('#adminhead').hidden=!top;
  if(top)$('#adminhead').innerHTML='<small>Administration de Qui l’emporte ?</small><b>👑 Admin · '+esc(ev.name)+'</b><p>Ce que tu saisis ici (heure de clôture, 12 qualifiées, 5 finalistes, classement) s’applique <b>à toutes les ligues de l’appli</b>, quelle que soit leur règle. Tu peux corriger à tout moment, même après la fin : les points sont recalculés partout.</p>';
  (top?$('#ownertop'):$('#leaguepart')).after($('#sharedpart'));
  $('#leaguepart').hidden=true;$('#ownertop').after($('#sharedpart'));
  $('#regie-h').textContent=top?'Réglages de cette ligue':'Réglages';$('#regie-p').textContent=top?'Ses événements et sa règle de jeu. Les résultats officiels se saisissent plus haut.':'Toi seul vois cet onglet. Ce que tu touches ici s\'affiche chez tous les membres de la ligue.';$('#resbox').hidden=!ev||!mine;$('#clubnote').hidden=!ev||mine;
  if(ev&&!mine)$('#clubnote').innerHTML='<b>⭐ '+esc(ev.name)+' est un événement officiel.</b><p class="mute">Il est joué dans toutes les ligues. L’équipe de Qui l’emporte ? règle le chrono et saisit les résultats pour tout le monde : tu n’as rien à faire, profite de la soirée !</p>';
- renderChronoAdm(mine?ev:null);renderPath(top&&mine?ev:null);if(!ev||!mine)return;
+ $('#sharedpart').hidden=!top;$('#clubnote').hidden=true;
+ renderChronoAdm(top&&mine?ev:null);renderPath(top&&mine?ev:null);if(!ev||!mine||!top)return;
  $('#adm-ev').textContent=ev.name+(ev.global?' · pour toutes les ligues':'');
  $('#phases').innerHTML=phaseList(ev).map(([k,t])=>'<button class="btn ghost" type="button" data-phase="'+k+'" aria-pressed="'+(ev.phase===k)+'">'+t+'</button>').join('');
  $('#man-sel').hidden=!isSel(ev);renderRemote();renderTours(ev);
@@ -647,7 +650,7 @@ function renderLobby(){
  const a=me.account;
  $('#acct-mail').textContent='Connecté avec '+a.email;
  $('#pubr').innerHTML=(me.publics||[]).map(p=>'<button type="button" data-pubid="'+esc(p.id)+'"><b>Règle '+p.rule+'</b><span>'+esc(p.name)+'</span></button>').join('');
- $('#t-admin').hidden=!a.owner;if(!a.owner&&S.htab==='admin')S.htab='';$('#hrules').innerHTML=RULE_KEYS.map(k=>ruleX(k,{open:true})).join('');$('#homefab').hidden=!me.public;if(a.owner&&!S.users)loadUsers();
+ $('#t-admin').hidden=!a.owner;if(!a.owner&&S.htab==='admin')S.htab='';$('#hrules').innerHTML=RULE_KEYS.map(k=>ruleX(k,{open:true})).join('');if(!$('#missl').innerHTML){$('#misslist').querySelector('summary b').textContent='👑 La liste des '+MF.cands.length+' Miss';$('#missl').innerHTML='<ol class="mlist">'+MF.cands.slice().sort((a,b)=>a[1].localeCompare(b[1],'fr')).map(c=>'<li><b>Miss '+esc(c[1])+'</b><span>'+esc(c[2])+(c[3]?' · '+esc(c[3]):'')+'</span></li>').join('')+'</ol>';}$('#homefab').hidden=!me.public;if(a.owner&&!S.users)loadUsers();
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-nick').value=a.nick||'';$('#ac-optin').checked=a.optin;}
  const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
@@ -971,3 +974,10 @@ setInterval(()=>{const t=$('#t-forum');if(!t)return;let n=0;
  if(S.data&&!$('#arena').hidden){const u=$('#unread2');n=u&&!u.hidden?parseInt(u.textContent)||1:0;}else if(me)n=me.leagues.filter(lgUnread).length;
  t.hidden=!n;t.textContent=n>9?'9+':String(n);
  document.querySelector('#gnav [data-forum]')?.setAttribute('aria-selected',String(S.cur==='salon'&&!!S.data&&!$('#v-salon').hidden));},1000);
+
+// Retirer un membre (organisateur de la ligue), avec confirmation.
+document.addEventListener('click',async e=>{
+ const a=e.target.closest('[data-kickask]');if(a){S.kickAsk=a.dataset.kickask;renderRuleBox();return;}
+ if(e.target.closest('[data-kickno]')){S.kickAsk='';renderRuleBox();return;}
+ const k=e.target.closest('[data-kick]');if(k){k.disabled=true;S.kickAsk='';await act('POST','kick',{member:k.dataset.kick},'Joueur retiré de la ligue.');}
+});

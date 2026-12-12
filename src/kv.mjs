@@ -104,6 +104,7 @@ export function kvStore(kv){
     if(rev===null){if(i>=0)return false;d.events.push(copy(row));return true;}
     if(i<0||d.events[i].rev!==rev)return false;d.events[i]=copy(row);return true;})(row.league);
   },
+  async removeMember(id,mid){return !!await league(d=>{const n=d.members.length;d.members=d.members.filter(x=>x.id!==mid);if(d.members.length===n)return false;for(const k of Object.keys(d.entries))if(k.startsWith(mid+'|'))delete d.entries[k];for(const k of Object.keys(d.votes||{}))if(k.startsWith(mid+'|'))delete d.votes[k];d.posts=(d.posts||[]).filter(p=>p.member!==mid);return true;})(id);},
   async deleteEvent(id,ev){await league(d=>{const n=d.events.length;d.events=d.events.filter(e=>e.id!==ev);if(d.events.length===n)return false;
    for(const k of Object.keys(d.entries))if(k.endsWith('|'+ev))delete d.entries[k];for(const k of Object.keys(d.votes))if(k.endsWith('|'+ev))delete d.votes[k];return true;})(id);},
   // Pronos et votes (la ligue est passée en dernier argument par le cœur du jeu)

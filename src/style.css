@@ -769,3 +769,10 @@ body.forum-open #gnav{z-index:80}
 .oul summary b{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oul summary span{opacity:.7;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .od{padding:0 10px 10px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .olg{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;font-size:14px}.olg span{opacity:.7;text-align:right}
+/* V21 : liste des Miss (Règles), membres de la ligue */
+.misslist{border:2px solid var(--line);border-radius:14px;margin:14px 0;background:var(--card,#fff);overflow:hidden}
+.misslist>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;cursor:pointer;min-height:48px}
+.misslist>summary::-webkit-details-marker{display:none}.misslist[open] .rxm::after{content:'Voir moins ▴'}
+.mlist{list-style:none;margin:0;padding:0 12px 12px;display:grid;gap:6px}
+.mlist li{display:flex;flex-direction:column;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.04)}.mlist li span{font-size:14px;opacity:.85}
+.oul.mem{max-height:none}.oul.mem .olg{align-items:center}

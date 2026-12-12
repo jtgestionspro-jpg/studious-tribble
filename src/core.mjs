@@ -142,6 +142,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    events:rows.filter(r=>evs.some(e=>e.id===r.id)).map(r=>({id:r.id,ref:r.ref||null,def:r.def,bareme:r.bareme,lockAt:r.lockAt,phase:r.phase,results:r.results,rev:r.rev,pos:r.pos,global:r.league===GLOBAL})),
    mine:Object.fromEntries(evs.map(ev=>[ev.id,E.get(m.id+'|'+ev.id)||null])),
    // Les pronos des autres restent secrets jusqu'à la clôture de l'événement.
+   roster:!pub&&m.role==='admin'?members.map(x=>({id:x.id,nick:x.nick,role:x.role})):undefined,
    boards:Object.fromEntries(boards.map(({ev,rows,precut})=>[ev.id,(precut?rows:cut(rows)).map(r=>({id:r.id,nick:r.nick,ready:r.ready,pts:r.pts,parts:r.parts,rank:r.rank,miss:r.miss,hits:r.hits,perfect:!!r.perfect,data:r.id===m.id||isLocked(ev,now)?r.data:null}))])),
    season:season(boards),votes:{tally,mine},posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()};
  }
@@ -298,6 +299,14 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     if(Number(body.rev)!==row.rev)throw fail(409,'La régie a changé entre-temps : recharge avant de continuer.');
     if(!await store.putEvent({...row,phase,results,rev:row.rev+1},row.rev))throw fail(409,'La régie a changé entre-temps : recharge avant de continuer.');
     return {status:200,data:{saved:true,rev:row.rev+1}};
+   }
+   if(method==='POST'&&action==='kick'){
+    // L'organisateur d'une ligue peut retirer un membre (ses pronos et messages partent avec lui).
+    if(isPub(m.league))throw fail(400,'On ne retire personne de la ligue générale.');admin(m);
+    const id=String(body.member||'');if(id===m.id)throw fail(400,'Tu ne peux pas te retirer toi-même.');
+    const t=(await store.members(m.league)).find(x=>x.id===id);if(!t)throw fail(404,'Ce joueur n’est plus dans la ligue.');
+    if(t.role==='admin')throw fail(403,'On ne retire pas l’organisateur.');
+    await store.removeMember(m.league,id);return {status:200,data:{removed:true}};
    }
    if(method==='POST'&&action==='post'){
     const t=typeof body.message==='string'?body.message.trim().replace(/[\x00-\x08\x0b-\x1f\x7f]/g,''):'';
