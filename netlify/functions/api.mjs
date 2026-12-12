@@ -14,6 +14,8 @@ async function start(){
  const url=env('DATABASE_URL');if(!url)return null;
  const db=pgDB(url,{max:2});await db.ready();
  const [{n}]=await db.sql.unsafe('SELECT COUNT(*)::int AS n FROM accounts');
+ // Les ligues de l'ancienne Règle 3 (Escalier) sont supprimées, avec leurs membres, pronos et messages (suppression en cascade).
+ try{const d=await db.sql.unsafe("DELETE FROM leagues WHERE bareme='escalier' AND left(id,2)<>'__' RETURNING id,name");if(d.length)console.log('Ligues Règle 3 supprimées',d.map(x=>x.name));}catch(e){console.error('Nettoyage Règle 3',e);}
  if(n===0){try{console.log('Reprise Netlify Blobs → Supabase',await kvToSql(blobs(),db));}catch(e){console.error('Reprise impossible',e);}}
  return db;
 }
