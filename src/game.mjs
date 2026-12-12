@@ -34,7 +34,7 @@ export const CANDS=[["als","Alsace","Chiara Blazevic","24 ans, étudiante en év
 export const FACTS=["Mandy Goudal (Poitou-Charentes) a 38 ans : la candidate la plus âgée de l'histoire","Lana Prost (Nouvelle-Calédonie) a 17 ans et passe son bac cette année","Carla Rachail (Midi-Pyrénées) a joué au rugby au Stade Toulousain","Candice Gauch (Languedoc) parle occitan","Satine Nomary (Corse) est hôtesse de l'air","Emma Ninot (Franche-Comté) est sauveteuse en mer bénévole","Chiara Blazevic (Alsace) vise au minimum le top 5","31 candidates, 12 places en demi-finale, 1 couronne"];
 export const MF_SOURCE='https://tf1pro.com/sites/default/files/pdf/2026-11/LISTE%20MISS%20FRANCE%202027.pdf';
 export const MF={id:'mf2027',name:'Miss France 2027',kick:'SAMEDI 12 DÉC. · 21H10 · TF1',format:'sel',n:12,k:5,
- lockAt:Date.parse('2026-12-12T21:10:00+01:00'),endAt:Date.parse('2026-12-13T04:00:00+01:00'),cands:CANDS,
+ startAt:Date.parse('2026-12-12T21:10:00+01:00'),lockAt:Date.parse('2026-12-12T22:45:00+01:00'),endAt:Date.parse('2026-12-13T04:00:00+01:00'),cands:CANDS,
  slots:['Miss France 2027','1re dauphine','2e dauphine','3e dauphine','4e dauphine'],
  bonusDefs:[['culture','Meilleure note au test de culture générale',3],['first','La 1re Miss appelée en demi-finale',2],['last','La 12e et dernière appelée',2]],
  votes:[['robe70','Plus belle tenue du tableau années 70'],['robe18','Plus belle tenue du tableau XVIIIe siècle'],['robe2000','Plus belle tenue du tableau années 2000'],['regional','Plus beau costume régional'],['discours','Meilleur discours des 12']],
@@ -42,8 +42,8 @@ export const MF={id:'mf2027',name:'Miss France 2027',kick:'SAMEDI 12 DÉC. · 21
  link:'https://www.ozap.com/diapo/miss-france-2027-decouvrez-les-photos-officielles-des-31-candidates/658086',linkTxt:'Les 31 portraits officiels ↗'};
 export const CATALOG={mf2027:MF};
 export const BAR={
- potes:{name:'Le prono des potes',tag:'3 étapes, dont une pendant le direct',desc:'Avant le direct : tes qualifiés, 1 pt chacun. Après leur annonce : tes finalistes dans l’ordre, 2 pts par finaliste trouvé (1 s’il n’était pas dans ta liste de départ), puis 10, 5, 3, 2, 1 pts pour chaque place exacte. Bonus fidélité : +1 par finaliste officiel déjà dans ta liste de départ.'},
- express:{name:'Express',tag:'tout se joue avant le direct',desc:'Tes qualifiés et ton podium avant l’émission, rien à faire ensuite : 1 pt par qualifié trouvé, 3 pts par finaliste présent dans ton podium, 10 pts pour le bon vainqueur.'},
+ potes:{name:'Le prono des potes',tag:'en live pendant l’émission',desc:'Avant le direct : tes qualifiés, 1 pt chacun. Après leur annonce : tes finalistes dans l’ordre, 2 pts par finaliste trouvé (1 s’il n’était pas dans ta liste de départ), puis 10, 5, 3, 2, 1 pts pour chaque place exacte. Bonus fidélité : +1 par finaliste officiel déjà dans ta liste de départ.'},
+ express:{name:'Express',tag:'tout avant le direct, puis clôture totale',desc:'Tes qualifiés et ton podium avant l’émission, rien à faire ensuite : 1 pt par qualifié trouvé, 3 pts par finaliste présent dans ton podium, 10 pts pour le bon vainqueur.'},
  escalier:{name:'Escalier et 2e chance',tag:'le barème expert',desc:'Les qualifiés rapportent de plus en plus, ton podium d’avant-soirée vaut double, une 2e chance à moitié prix après l’annonce, et des paris bonus.'}};
 export const TEMPLATES=[
  {key:'ceremonie',label:'Cérémonie de récompenses',hint:'César, Oscars, Victoires de la musique, Ballon d’Or : un gagnant par catégorie.',format:'q',qs:'Meilleur film | 3\n- \n- \n\nMeilleure actrice | 2\n- \n- \n\nMeilleur acteur | 2\n- \n- \n'},
@@ -111,6 +111,8 @@ export function resolve(row){
  const ev={...base,id:row.id,ref:row.ref||null,lockAt:+row.lockAt||base.lockAt||0,phase:row.phase||'open',rev:+row.rev||0,pos:+row.pos||0};
  if(ev.format==='sel'){
   ev.bareme=BAR[row.bareme]?row.bareme:'potes';
+  // Express : tout se ferme au début de l'émission, même si les 12 restent ouvertes plus tard pour la Règle 1.
+  if(ev.bareme!=='potes'&&base.startAt)ev.lockAt=Math.min(ev.lockAt,base.startAt);
   if(!ev.slots)ev.slots=Array.from({length:ev.k},(_,i)=>i===0?'Vainqueur':(i+1)+'e place');
   if(!row.ref)Object.assign(ev,{qual:'qualifiés',ask:'Qui se qualifie ?',search:'Chercher un nom',win:'le vainqueur',sash:''});
   ev.bonusDefs=base.bonusDefs||[['first','Premier nom annoncé parmi les qualifiés',2],['last','Dernier nom annoncé parmi les qualifiés',2]];

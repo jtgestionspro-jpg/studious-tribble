@@ -82,13 +82,13 @@ function renderHead(){
  $('#herocta').hidden=!!S.data||!!me;document.body.classList.toggle('land',!S.data&&!me);
  if(!S.data){$('#kick').textContent='LE JEU DE PRONOS ENTRE POTES · GRATUIT';
   $('#evname').innerHTML=me?'Bonjour '+esc(me.account.first)+'&nbsp;! <span>Prêt à jouer ?</span>':'Tes pronos.<br>Tes potes.<br><span>Ta couronne.</span>';
-  const d=MF.lockAt-Date.now();$('#cd').innerHTML=d>0?'<b>'+Math.floor(d/864e5)+'<small>jours</small></b><b>'+Math.floor(d%864e5/36e5)+'<small>heures</small></b><b>'+Math.floor(d%36e5/6e4)+'<small>min</small></b><b>'+Math.floor(d%6e4/1e3)+'<small>sec</small></b><span class="cdl">avant Miss France 2027</span>':'';
+  const d=(MF.startAt||MF.lockAt)-Date.now();$('#cd').innerHTML=d>0?'<b>'+Math.floor(d/864e5)+'<small>jours</small></b><b>'+Math.floor(d%864e5/36e5)+'<small>heures</small></b><b>'+Math.floor(d%36e5/6e4)+'<small>min</small></b><b>'+Math.floor(d%6e4/1e3)+'<small>sec</small></b><span class="cdl">avant Miss France 2027</span>':'';
   return;}
  const pub=!!S.data.league.public;
  $('#lmode').textContent=S.demo?'ESSAI LOCAL · RÉSULTATS FICTIFS':(pub?'🌍 OUVERT À TOUS · ':'LIGUE SUR INVITATION · ')+S.data.players+' joueur'+(S.data.players>1?'s':'');
  $('#lname').textContent=pub?'🌍 '+S.data.league.name+(BAR[S.data.league.bareme]?' · '+BAR[S.data.league.bareme].name:''):S.data.league.name;
  $('#pubsw').hidden=true;if(false)$('#pubsw').innerHTML='<span>Changer de règle :</span>'+me.publics.map(p=>'<button type="button" data-pubid="'+esc(p.id)+'" aria-pressed="'+(p.id===S.lid)+'">Règle '+p.rule+'</button>').join('');
- $('#lrule').hidden=true;$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
+ $('#lrule').hidden=true;{const b=$('#lrulebar'),k=ev&&isSel(ev)?ev.bareme:'',kk=k+(ev?ev.lockAt:'');if(b.dataset.k!==kk){b.dataset.k=kk;b.innerHTML=k?ruleX(k,{link:true,lim:hhmm(ev.lockAt)}):'';}b.hidden=!k;}$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
  $('#share').hidden=!!S.demo||pub;$('#copy').hidden=true;$('#chatfab').hidden=S.cur==='salon'||S.cur==='admin';
  if(!ev){$('#kick').textContent=S.data.league.name.toUpperCase();$('#evname').textContent='Pas encore d’événement';$('#cd').innerHTML='';}
  else{
@@ -117,7 +117,7 @@ function renderChrono(){
  const d=ev.lockAt-now();if(d<=0||d>6*36e5){box.hidden=true;return;}
  const what=isSel(ev)?'tes '+ev.n:'tes réponses',done=!!mine(ev);
  box.hidden=false;box.classList.toggle('hot',d<10*60e3);
- box.innerHTML='<span class="ic" aria-hidden="true">⏱</span><div><small>'+(done?'Tu peux encore changer '+what:'Valide '+what)+' jusqu’à '+hhmm(ev.lockAt)+'</small><b>'+clock2(d)+'</b></div>'+(done?'<span class="ok">✓ validé</span>':'');
+ box.innerHTML='<span class="ic" aria-hidden="true">⏱</span><div><small>'+(done?'Tu peux encore changer '+what:'Valide '+what)+' jusqu’à '+hhmm(ev.lockAt)+(ev.ref&&ev.bareme==='potes'?' au plus tard':'')+'</small><b>'+clock2(d)+'</b></div>'+(done?'<span class="ok">✓ validé</span>':'');
 }
 function cd(){
  const ev=E();if(!ev){$('#cd').innerHTML='';return;}
@@ -258,6 +258,25 @@ function renderBoard(){
 
 /* ---------- Règles ---------- */
 /** Règle de la ligue pour un événement à barème (Miss France…) : « Règle 2 · Express ». */
+/* Les 2 règles proposées (Escalier reste lisible pour d'anciennes ligues, mais n'est plus proposée). */
+const RULE_KEYS=['potes','express'];
+const ruleOpts=cur=>Object.keys(BAR).filter(k=>RULE_KEYS.includes(k)||k===cur);
+const ruleTag=k=>'Règle '+(Object.keys(BAR).indexOf(k)+1)+' '+BAR[k].name;
+const RULEX={
+ potes:{icon:'🔴',head:L=>'En live pendant l’émission · 2 tours · clôture du tour 1 vers '+L,max:48,steps:L=>[
+  ['Tour 1 · Avant et pendant le direct, jusqu’à '+L+' au plus tard','Choisis tes 12 qualifiées. Tu peux les changer autant de fois que tu veux, même pendant l’émission. L’admin ferme ce tour juste avant l’annonce des 12 (au plus tard à '+L+') : garde un œil sur l’heure ! → 1 pt par qualifiée trouvée.'],
+  ['Tour 2 · Dès l’annonce des 12, jusqu’à l’annonce des 5 finalistes','Le tour s’ouvre tout seul dans Mon prono. Classe 5 finalistes dans l’ordre (Miss France, puis 1re à 4e dauphine) parmi les 12 vraies qualifiées. Modifiable jusqu’à la fermeture. → 2 pts par finaliste trouvée si elle était dans tes 12 du tour 1, 1 pt sinon.'],
+  ['Résultats · l’admin saisit le classement final','10 pts pour la bonne Miss France, 5 pour la 1re dauphine, 3 pour la 2e, 2 pour la 3e, 1 pour la 4e (place exacte seulement). Bonus fidélité : +1 par finaliste qui était déjà dans tes 12.'],
+  ['Exemple','9 bonnes qualifiées (9 pts) + 4 finalistes trouvées dont 3 déjà dans tes 12 (2+2+2+1 = 7 pts) + Miss France et 2e dauphine bien placées (10+3 = 13 pts) + fidélité 3 pts = 32 pts.']]},
+ express:{icon:'⚡',head:()=>'Un seul tour, tout avant 21 h 10, puis clôture totale',max:37,steps:()=>[
+  ['Tour unique · Jusqu’à 21 h 10 (début de l’émission)','Choisis tes 12 qualifiées et ton top 5 dans l’ordre. Modifiable autant de fois que tu veux jusqu’à 21 h 10.'],
+  ['21 h 10 · Clôture totale','Plus rien ne bouge, pas de 2e tour. Tu regardes l’émission et tu suis les points en direct.'],
+  ['Résultats · l’admin saisit le classement final','1 pt par qualifiée trouvée, 3 pts par finaliste présente dans ton top 5 (peu importe la place), 10 pts si ta n° 1 est la bonne Miss France.'],
+  ['Exemple','8 bonnes qualifiées (8 pts) + 3 finalistes dans ton top 5 (9 pts) + la bonne Miss France (10 pts) = 27 pts.']]},
+ escalier:{icon:'🪜',head:()=>'Ancien barème expert',steps:()=>[['Le principe',BAR.escalier?.desc||'']]}};
+const lim0=()=>me?.public?.lockAt?hhmm(me.public.lockAt):'22 h 45';
+function ruleX(k,o={}){const r=RULEX[k],b=BAR[k];if(!r||!b)return '';const num=Object.keys(BAR).indexOf(k)+1;
+ return '<details class="rulex r-'+k+(o.mini?' mini':'')+'"'+(o.open?' open':'')+'><summary><span class="rxh"><b>'+r.icon+' Règle '+num+' · '+esc(b.name)+'</b><small>'+esc(r.head(o.lim||lim0()))+'</small></span><span class="rxm"></span></summary><ol>'+r.steps(o.lim||lim0()).map(x=>'<li><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></li>').join('')+'</ol>'+(r.max?'<p class="rxmax">🏆 '+r.max+' points à prendre</p>':'')+(o.link?'<a href="#regles" class="rxl">Toutes les règles en détail →</a>':'')+'</details>';}
 function ruleOf(ev){if(!ev||!isSel(ev))return null;const keys=Object.keys(BAR),i=keys.indexOf(ev.bareme);return i<0?null:{num:i+1,...BAR[ev.bareme]};}
 function renderRules(){
  const ev=E();const r=ruleOf(ev);
@@ -268,7 +287,7 @@ function renderRules(){
  const lim=esc(hhmm(ev.lockAt));
  if(isSel(ev)&&ev.bareme==='potes'){const RP=Array.from({length:ev.k},(_,i)=>rp(i)),sum=RP.reduce((a,b)=>a+b,0);
   h='<h3>Le déroulé de la soirée</h3><ol class="tl flow">'+
-   '<li><b>① Avant et pendant le direct, jusqu’à '+lim+' : tes '+ev.n+'</b><span>Choisis les '+ev.n+' '+W+' que tu vois passer. Tu peux changer d’avis même pendant l’émission : un chrono s’affiche dans Mon prono. Les choix ferment à '+lim+', environ 5 minutes avant l’annonce (l’heure est fixée par l’organisateur selon le programme).</span></li>'+
+   '<li><b>① Avant et pendant le direct, jusqu’à '+lim+' au plus tard : tes '+ev.n+'</b><span>Choisis les '+ev.n+' '+W+' que tu vois passer. Tu peux changer d’avis pendant l’émission : un chrono s’affiche dans Mon prono. Clôture prévue à '+lim+' au plus tard ; l’organisateur peut fermer un peu avant l’annonce des '+ev.n+'.</span></li>'+
    '<li class="hot"><b>② Dès l’annonce des '+ev.n+' : tes '+ev.k+' finalistes, dans l’ordre</b><span>L’étape 2 s’ouvre toute seule dans Mon prono. Classe '+ev.k+' noms parmi les vrais '+W+', du 1er au '+ev.k+'e. Ça ferme dès que l’organisateur commence à saisir les finalistes.</span></li>'+
    '<li><b>③ Les résultats tombent : le classement</b><span>L’organisateur saisit les finalistes puis le classement de 1 à '+ev.k+'. Les points se calculent en direct dans Classement.</span></li></ol>'+
    '<p>L’objectif : trouver les bons noms, puis prédire le classement final.</p>'+
@@ -290,7 +309,7 @@ function renderRules(){
    (ev.bonus.length?'<h3>Les paris bonus</h3><div class="rules">'+ev.bonus.map(b=>card('+'+b[2],esc(b[1].toLowerCase()))).join('')+'</div>':'')+
    '<p class="mute">'+maxPts(ev)+' points max. En cas d’égalité, celui qui avait '+esc(ev.win)+' dans son prono d’avant passe devant, puis celui qui a le plus de '+W+'.</p>';
  }else h='<p>Une réponse par question avant le '+when+'. Chaque bonne réponse rapporte les points indiqués. Les pronos restent secrets jusqu’à la clôture.</p><div class="rules">'+ev.qs.map(q=>card('+'+q.pts,esc(q.t))).join('')+'</div><p class="mute">'+maxPts(ev)+' points max. En cas d’égalité, le plus de bonnes réponses passe devant.</p>';
- if(isSel(ev))h+='<h3 style="margin-top:26px">Les barèmes au choix de l’organisateur</h3><div class="evl">'+Object.entries(BAR).map(([k,b])=>'<div class="evi'+(k===ev.bareme?' cur':'')+'"><div><b>'+esc(b.name)+(k===ev.bareme?' · celui de cet événement':'')+'</b><span class="mute">'+esc(b.tag)+' · '+maxPts(resolve({id:ev.id,ref:ev.ref,def:ev.ref?null:ev,bareme:k,lockAt:ev.lockAt}))+' pts</span><p style="margin:4px 0 0;font-size:15px">'+esc(b.desc)+'</p></div></div>').join('')+'</div>';
+ if(isSel(ev))h+='<h3 style="margin-top:26px">Les 2 règles au choix de l’organisateur</h3><div class="evl">'+Object.entries(BAR).filter(([k])=>RULE_KEYS.includes(k)||k===ev.bareme).map(([k,b])=>'<div class="evi'+(k===ev.bareme?' cur':'')+'"><div><b>'+esc(b.name)+(k===ev.bareme?' · celui de cet événement':'')+'</b><span class="mute">'+esc(b.tag)+' · '+maxPts(resolve({id:ev.id,ref:ev.ref,def:ev.ref?null:ev,bareme:k,lockAt:ev.lockAt}))+' pts</span><p style="margin:4px 0 0;font-size:15px">'+esc(b.desc)+'</p></div></div>').join('')+'</div>';
  if(ev.votes)h+='<p>Pendant l’émission, vote aussi dans l’onglet Soirée pour la plus belle tenue de chaque tableau et le plus beau costume régional. Pas de points, mais la gloire.</p>';
  $('#rules-dyn').innerHTML=banner+h;
 }
@@ -367,7 +386,7 @@ function renderVotes(){
 function renderChronoAdm(ev){
  const box=$('#chronoadm');if(!ev||ev.phase!=='open'){box.innerHTML=ev&&ev.phase!=='open'?'<p class="mute">Les choix sont fermés pour '+esc(ev.name)+'.</p>':'';return;}
  const d=ev.lockAt-now(),what=isSel(ev)?'des '+ev.n+' '+esc(ev.qual):'des réponses';
- box.innerHTML='<div class="cha"><div><span class="ic" aria-hidden="true">⏱</span><b>Chrono du direct</b><p class="mute">Fin des choix '+what+' : <b>'+esc(fmtDate(ev.lockAt))+'</b>'+(d>0?' · dans '+clock2(d):' · déjà passée')+'. Mets-la environ 5 minutes avant l’annonce, d’après le programme.</p></div>'+
+ box.innerHTML='<div class="cha"><div><span class="ic" aria-hidden="true">⏱</span><b>Chrono du direct</b><p class="mute">Fin des choix '+what+' : <b>'+esc(fmtDate(ev.lockAt))+'</b>'+(d>0?' · dans '+clock2(d):' · déjà passée')+'. Règle 1 : clôture prévue à 22 h 45 au plus tard, ferme avant l’annonce des 12 si elle arrive plus tôt. Express ferme de toute façon à 21 h 10.</p></div>'+
   '<div class="chrow"><input type="datetime-local" id="ch-at" value="'+toLocal(ev.lockAt)+'" aria-label="Heure de fin des choix"><button class="btn sm" type="button" data-chset>Enregistrer</button></div>'+
   '<div class="chrow"><button class="btn ghost sm" type="button" data-chadd="-5">−5 min</button><button class="btn ghost sm" type="button" data-chadd="5">+5 min</button><button class="btn ghost sm" type="button" data-chadd="15">+15 min</button><button class="btn ghost sm danger" type="button" data-chnow>Fermer maintenant</button></div></div>';
 }
@@ -375,8 +394,8 @@ function renderEvAdmin(){
  const l=events();
  $('#evl').innerHTML=(l.length?l.map(e=>'<div class="evi'+(e.id===E()?.id?' cur':'')+'"><div><b>'+esc(e.name)+'</b><span class="mute">'+(e.format==='sel'?'Sélection de '+e.n+' puis podium de '+e.k:e.qs.length+' question'+(e.qs.length>1?'s':''))+' · clôture '+esc(fmtDate(e.lockAt))+'</span>'+
   (e.global?'<span class="star">⭐ À la une · '+(isOwner()?'catalogue officiel, toutes les ligues':'événement officiel')+'</span>':'')+
-  (e.format==='sel'&&e.global&&isAdmin()&&!S.data.league.public?'<label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">Règle de ta ligue <select data-lrule style="min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">'+Object.entries(BAR).map(([k,b],i)=>'<option value="'+k+'"'+(k===e.bareme?' selected':'')+'>Règle '+(i+1)+' · '+esc(b.name)+'</option>').join('')+'</select></label>':'')+
-  (e.format==='sel'&&canManage(e)&&(!e.global||S.data.league.public)?'<label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">Barème <select data-bar="'+esc(e.id)+'" style="min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">'+Object.entries(BAR).map(([k,b])=>'<option value="'+k+'"'+(k===e.bareme?' selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>':'')+'</div><div class="acts">'+
+  (e.format==='sel'&&e.global&&isAdmin()&&!S.data.league.public?'<label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">Règle de ta ligue <select data-lrule style="min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">'+ruleOpts(e.bareme).map(k=>'<option value="'+k+'"'+(k===e.bareme?' selected':'')+'>Règle '+(Object.keys(BAR).indexOf(k)+1)+' · '+esc(BAR[k].name)+'</option>').join('')+'</select></label>':'')+
+  (e.format==='sel'&&canManage(e)&&(!e.global||S.data.league.public)?'<label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">Barème <select data-bar="'+esc(e.id)+'" style="min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">'+ruleOpts(e.bareme).map(k=>'<option value="'+k+'"'+(k===e.bareme?' selected':'')+'>'+esc(BAR[k].name)+'</option>').join('')+'</select></label>':'')+'</div><div class="acts">'+
   (e.id===E()?.id?'':'<button class="btn ghost sm" type="button" data-ev="'+esc(e.id)+'">Afficher</button>')+(canManage(e)?'<button class="btn ghost sm" type="button" data-edit="'+esc(e.id)+'">Modifier</button>'+(e.id==='g-mf2027'?'':'<button class="btn ghost sm" type="button" data-rm="'+esc(e.id)+'">'+(S.delAsk==='ev:'+e.id?'Sûr ? Retouche':'Supprimer')+'</button>'):'')+'</div></div>').join(''):'<p class="mute">Aucun événement pour l’instant.</p>')+
   '';
  $('#tplsbox').hidden=!isOwner()&&!S.demo;$('#soonbox').hidden=isOwner()||!!S.demo;
@@ -428,7 +447,7 @@ function renderRuleBox(){
  const ev=E(),pub=!!S.data.league.public,box=$('#rulebox'),x=invite(),parts=[];
  if(!pub&&isAdmin()&&ev&&isSel(ev)&&ev.global){
   const open=!locked(ev)&&ev.phase==='open';
-  parts.push('<h3 class="dh">📜 Règle de ta ligue</h3><p class="mute">'+(open?'Tu peux la changer jusqu’à '+hhmm(ev.lockAt)+'. Tous les membres la voient dans l’onglet Règles.':'Miss France a commencé : la règle ne change plus.')+'</p><select data-lrule'+(open?'':' disabled')+'>'+Object.entries(BAR).map(([k,b],i)=>'<option value="'+k+'"'+(k===ev.bareme?' selected':'')+'>Règle '+(i+1)+' · '+esc(b.name)+'</option>').join('')+'</select>');
+  parts.push('<h3 class="dh">📜 Règle de ta ligue</h3><p class="mute">'+(open?'Tu peux la changer jusqu’à '+hhmm(ev.lockAt)+'. Tous les membres la voient dans l’onglet Règles.':'Miss France a commencé : la règle ne change plus.')+'</p><select data-lrule'+(open?'':' disabled')+'>'+ruleOpts(ev.bareme).map(k=>'<option value="'+k+'"'+(k===ev.bareme?' selected':'')+'>Règle '+(Object.keys(BAR).indexOf(k)+1)+' · '+esc(BAR[k].name)+'</option>').join('')+'</select>');
  }
  if(!pub&&x)parts.push('<h3 class="dh">📨 Inviter dans la ligue</h3><p>Code : <b class="code">'+esc(x.code)+'</b></p><div class="acts"><button class="btn sm" type="button" data-inv="wa">Inviter sur WhatsApp</button><button class="btn ghost sm" type="button" data-inv="copy">Copier le lien</button></div>');
  if(ev&&!canManage(ev))parts.push('<p class="mute">⭐ Les résultats de '+esc(ev.name)+' sont saisis par l’équipe de Qui l’emporte ? pour toutes les ligues : tu n’as rien à faire, profite de la soirée !</p>');
@@ -553,7 +572,7 @@ async function loadGBoard(){
  try{const d=await call('GET','state',{league:id});if(job!==S.gjob)return;
   const r=d.events.find(x=>x.global)||d.events[0],rows0=(r&&d.boards[r.id])||[],rows=pub?rows0.filter(x=>x.ready):rows0;
   const res=rows.some(x=>x.pts>0);
-  const rl=BAR[d.league?.bareme]?.name;$('#gsub').textContent=pub?(rows.length>=100?'Les 100 premiers sur '+d.players+' joueurs de la ligue générale'+(rl?' · règle '+rl:''):rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono dans la ligue générale'+(rl?' · règle '+rl:''):'Personne n’a encore de prono dans la ligue générale.'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue'+(rl?' · règle '+rl:'');
+  const rl=BAR[d.league?.bareme]?.name;{const g=$('#grx');if(g.dataset.k!==(d.league?.bareme||'')){g.dataset.k=d.league?.bareme||'';g.innerHTML=ruleX(d.league?.bareme,{mini:true});}}$('#gsub').textContent=pub?(rows.length>=100?'Les 100 premiers sur '+d.players+' joueurs de la ligue générale'+(rl?' · règle '+rl:''):rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono dans la ligue générale'+(rl?' · règle '+rl:''):'Personne n’a encore de prono dans la ligue générale.'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue'+(rl?' · règle '+rl:'');
   $('#gboard').classList.toggle('nores',!res);
   $('#gboard').innerHTML=rows.map((x,i)=>'<li class="row'+(x.id===d.me?.id?' me':'')+'"><div class="top"><span class="rk">'+(res?x.rank:i+1)+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===d.me?.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+(x.ready?'✓ Prono validé':'⏳ Pas encore de prono')+'</div></div><span class="pts">'+(x.pts||0)+'<small>pts</small></span></div></li>').join('');
  }catch(e){if(job===S.gjob)$('#gsub').textContent=e.message;}
@@ -562,7 +581,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-gsel]');if
 /* Onglet Rejoindre : l'annuaire des ligues (générale, ouvertes, privées). */
 async function loadDir(){
  if(!me)return;try{const d=await call('GET','leagues');const R=k=>{const i=Object.keys(BAR).indexOf(k);return i<0?'':'Règle '+(i+1)+' · '+BAR[k].name;};
-  const card=(l,ic,tag,btn)=>'<div class="dl"><div><b>'+ic+' '+esc(l.name)+'</b><small>'+tag+' · '+l.players+' joueur'+(l.players>1?'s':'')+' · '+esc(R(l.rule))+'</small></div>'+btn+'</div>';
+  const card=(l,ic,tag,btn)=>'<div class="dlw"><div class="dl"><div><b>'+ic+' '+esc(l.name)+'</b><small>'+tag+' · '+l.players+' joueur'+(l.players>1?'s':'')+'</small></div>'+btn+'</div>'+ruleX(l.rule,{mini:true})+'</div>';
   const g=d.general;
   $('#dir').innerHTML=card(g,'🌍','Ouverte à tous',g.mine?'<button type="button" class="btn ghost sm" data-league="'+esc(g.id)+'">Entrer</button>':'<button type="button" class="btn sm" data-league="'+esc(g.id)+'">Rejoindre</button>')
    +d.leagues.filter(l=>l.open).map(l=>card(l,'🔓','Ouverte',l.mine?'<button type="button" class="btn ghost sm" data-league="'+esc(l.id)+'">Entrer</button>':'<button type="button" class="btn sm" data-joincode="'+esc(l.code)+'">Rejoindre</button>')).join('')
@@ -573,7 +592,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-join
 /* Règle de la ligue générale : choisie par l'admin de l'appli, jusqu'au début de Miss France. */
 function renderGRule(){
  if(!me?.account.owner||!me.public)return;const cur=me.public.bareme;
- $('#grule').innerHTML='<b>🌍 Règle de la ligue générale</b><select data-grule>'+Object.entries(BAR).map(([k,b],i)=>'<option value="'+k+'"'+(k===(S.grule||cur)?' selected':'')+'>Règle '+(i+1)+' · '+esc(b.name)+'</option>').join('')+'</select>';
+ $('#grule').innerHTML='<b>🌍 Règle de la ligue générale</b><select data-grule>'+ruleOpts(S.grule||cur).map(k=>'<option value="'+k+'"'+(k===(S.grule||cur)?' selected':'')+'>Règle '+(Object.keys(BAR).indexOf(k)+1)+' · '+esc(BAR[k].name)+'</option>').join('')+'</select>';
 }
 document.addEventListener('change',async e=>{const s=e.target.closest('[data-grule]');if(!s)return;try{await call('POST','rules',{league:me.public.id,bareme:s.value});S.grule=s.value;say('Ligue générale : '+BAR[s.value].name+'.');}catch(err){say(err.message,true);}});
 function homeMark(t){document.querySelectorAll('#gnav [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));}
@@ -591,14 +610,14 @@ function renderLobby(){
  const a=me.account;
  $('#acct-mail').textContent='Connecté avec '+a.email;
  $('#pubr').innerHTML=(me.publics||[]).map(p=>'<button type="button" data-pubid="'+esc(p.id)+'"><b>Règle '+p.rule+'</b><span>'+esc(p.name)+'</span></button>').join('');
- $('#t-admin').hidden=!a.owner;if(!a.owner&&S.htab==='admin')S.htab='';$('#hrules').innerHTML=Object.values(BAR).map((b,i)=>'<div class="hrule"><b>Règle '+(i+1)+' · '+esc(b.name)+'</b><p>'+esc(b.desc)+'</p></div>').join('');$('#homefab').hidden=!me.public;if(a.owner&&!S.users)loadUsers();
+ $('#t-admin').hidden=!a.owner;if(!a.owner&&S.htab==='admin')S.htab='';$('#hrules').innerHTML=RULE_KEYS.map(k=>ruleX(k,{open:true})).join('');$('#homefab').hidden=!me.public;if(a.owner&&!S.users)loadUsers();
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-nick').value=a.nick||'';$('#ac-optin').checked=a.optin;}
  const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
  {const n=me.leagues.filter(unread).length,t=$('#t-mine');t.hidden=!me.leagues.length;t.textContent=n?n+' nouveau'+(n>1?'x':''):String(me.leagues.length);t.classList.toggle('new',!!n);}
  if(!S.htab)S.htab=me.leagues.length?'mine':'create';homeTab(S.htab);
- $('#myleagues').innerHTML=(me.public?'<button type="button" class="mylg gen" data-league="'+esc(me.public.id)+'"><span class="mt"><b>🌍 Ligue générale</b></span><small>Ouverte à tous les joueurs de l’appli</small><span class="go">Entrer →</span></button>':'')+(me.leagues.length?'<div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Entrer · joueurs, pronos, forum →</span></button>';}).join('')+'</div>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>');
- $('#rule-desc').textContent=BAR[$('[name=rule]:checked')?.value||'potes'].desc;
+ $('#myleagues').innerHTML=(me.public?'<button type="button" class="mylg gen" data-league="'+esc(me.public.id)+'"><span class="mt"><b>🌍 Ligue générale</b></span><small>Ouverte à tous les joueurs de l’appli'+(BAR[me.public.bareme]?' · 📜 '+esc(ruleTag(me.public.bareme)):'')+'</small><span class="go">Entrer →</span></button>':'')+(me.leagues.length?'<div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+(BAR[l.bareme]?' · 📜 '+esc(ruleTag(l.bareme)):'')+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Entrer · joueurs, pronos, forum →</span></button>';}).join('')+'</div>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>');
+ $('#rule-x').innerHTML=ruleX($('[name=rule]:checked')?.value||'potes',{open:true});
 }
 async function loadMe(){
  S.token=session;S.demo=null;
@@ -845,7 +864,7 @@ let lastRefresh=0;const JIT=Math.random();setInterval(()=>{if(!S.data||S.demo||d
 let chatTick=0;setInterval(()=>{chatTick++;if(S.cur==='salon'||chatTick%7===0)pollChat();},3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.data&&!S.demo)refresh().catch(()=>{});});
 
-document.addEventListener('change',e=>{if(e.target.name==='rule')$('#rule-desc').textContent=BAR[e.target.value].desc;});
+document.addEventListener('change',e=>{if(e.target.name==='rule')$('#rule-x').innerHTML=ruleX(e.target.value,{open:true});});
 
 /* ---------- Espace équipe : liste des joueurs ---------- */
 async function loadUsers(){try{const d=await call('GET','users');S.users=d.users;S.allLeagues=d.leagues||[];renderUsers();}catch(e){$('#ousers').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}}
@@ -855,8 +874,8 @@ function renderUsers(){
  $('#ostats').innerHTML=[[u.length,'inscrits'],[L.length,'ligues créées'],[u.filter(x=>t-x.created<day).length,'inscrits 24 h'],[u.filter(x=>t-x.created<7*day).length,'inscrits 7 jours'],[u.filter(x=>!x.leagues).length,'sans ligue privée'],[u.filter(x=>x.optin).length,'OK e-mails']].map(n).join('');
  const rows=u.filter(x=>!q||(x.nick+' '+x.first+' '+x.last+' '+x.email+' '+(x.leagueNames||[]).join(' ')).toLowerCase().includes(q));
  const d=x=>new Date(x).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
- $('#ousers').innerHTML=(rows.length?'<div class="oscroll"><table><thead><tr><th>Pseudo</th><th>Prénom</th><th>Nom</th><th>E-mail</th><th>Inscrit le</th><th>Ligues</th><th>✉️</th></tr></thead><tbody>'+rows.slice(0,1000).map(x=>'<tr><td><b>'+esc(x.nick||'—')+'</b></td><td>'+esc(x.first)+'</td><td>'+esc(x.last)+'</td><td>'+esc(x.email)+'</td><td>'+d(x.created)+'</td><td>'+(x.leagueNames?.length?esc(x.leagueNames.join(', ')):'<span class="mute">—</span>')+'</td><td>'+(x.optin?'oui':'non')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length>1000?'<p class="mute">1 000 premiers affichés : télécharge le CSV pour tout voir.</p>':''):'<p class="mute">Aucun joueur.</p>')
-  +(L.length?'<h4 class="dh" style="margin-top:14px">🏆 Les ligues ('+L.length+')</h4><div class="oscroll"><table><thead><tr><th>Ligue</th><th>Règle</th><th>Joueurs</th></tr></thead><tbody>'+L.slice().sort((a,b)=>b.players-a.players).map(l=>'<tr><td><b>'+esc(l.name)+'</b></td><td>'+esc(BAR[l.rule]?.name||l.rule)+'</td><td>'+l.players+'</td></tr>').join('')+'</tbody></table></div>':'');
+ $('#ousers').innerHTML=(rows.length?'<div class="oscroll"><table class="tu"><thead><tr><th>Pseudo</th><th>Prénom</th><th>Nom</th><th>E-mail</th><th>Inscrit le</th><th>Ligues</th><th>✉️</th></tr></thead><tbody>'+rows.slice(0,1000).map(x=>'<tr><td><b>'+esc(x.nick||'—')+'</b></td><td>'+esc(x.first)+'</td><td>'+esc(x.last)+'</td><td>'+esc(x.email)+'</td><td>'+d(x.created)+'</td><td>'+(x.leagueNames?.length?esc(x.leagueNames.join(', ')):'<span class="mute">—</span>')+'</td><td>'+(x.optin?'oui':'non')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length>1000?'<p class="mute">1 000 premiers affichés : télécharge le CSV pour tout voir.</p>':''):'<p class="mute">Aucun joueur.</p>')
+  +(L.length?'<h4 class="dh" style="margin-top:14px">🏆 Les ligues ('+L.length+')</h4><div class="oscroll"><table class="tl"><thead><tr><th>Ligue</th><th>Règle</th><th>Joueurs</th></tr></thead><tbody>'+L.slice().sort((a,b)=>b.players-a.players).map(l=>'<tr><td><b>'+esc(l.name)+'</b></td><td>'+esc(BAR[l.rule]?.name||l.rule)+'</td><td>'+l.players+'</td></tr>').join('')+'</tbody></table></div>':'');
 }
 function usersCSV(){
  const c=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};

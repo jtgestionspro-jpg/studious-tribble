@@ -83,10 +83,9 @@
       <form id="enter">
         <label>Nom de la nouvelle ligue<input id="roomName" required minlength="3" maxlength="55" placeholder="Ex. Le salon des pronos"></label>
         <fieldset class="rules"><legend>Choisis ta règle du jeu</legend>
-          <label class="rule"><input type="radio" name="rule" value="potes" checked><span><b>Règle 1 · Le prono des potes</b><small>3 étapes, dont une pendant le direct</small></span></label>
-          <label class="rule"><input type="radio" name="rule" value="express"><span><b>Règle 2 · Express</b><small>Tout se joue avant le direct</small></span></label>
-          <label class="rule"><input type="radio" name="rule" value="escalier"><span><b>Règle 3 · Escalier et 2e chance</b><small>Le barème expert, avec paris bonus</small></span></label>
-          <p class="mute" id="rule-desc"></p>
+          <label class="rule"><input type="radio" name="rule" value="potes" checked><span><b>🔴 Règle 1 · Le prono des potes</b><small>En live pendant l’émission · clôture vers 22 h 45</small></span></label>
+          <label class="rule"><input type="radio" name="rule" value="express"><span><b>⚡ Règle 2 · Express</b><small>Tout avant 21 h 10, puis clôture totale</small></span></label>
+          <div id="rule-x"></div>
         </fieldset>
         <fieldset class="rules vis"><legend>Qui peut la rejoindre ?</legend>
           <label class="rule"><input type="radio" name="vis" value="private" checked><span><b>🔒 Privée</b><small>Sur invitation, avec le code</small></span></label>
@@ -106,11 +105,11 @@
       <div class="hpane" data-pane="open" hidden>
       <h3 class="dh">🏅 Miss France 2027 · Les points</h3>
       <div class="gfilt" id="gfilt" role="tablist" aria-label="Filtrer le classement"></div>
-      <p class="mute" id="gsub"></p>
+      <div id="grx"></div><p class="mute" id="gsub"></p>
       <ol class="lb gboard" id="gboard"></ol>
       <div class="pubr pubr2" id="pubr" hidden></div>
       </div>
-      <div class="hpane" data-pane="rules" hidden><h3 class="dh">📜 Les règles du jeu</h3><p class="mute">Chaque ligue choisit sa règle à la création. Le classement général existe pour chacune.</p><div id="hrules"></div></div>
+      <div class="hpane" data-pane="rules" hidden><h3 class="dh">📜 Les règles du jeu</h3><p class="mute">2 règles au choix. Chaque ligue choisit la sienne à la création.</p><div id="hrules"></div></div>
       <button type="button" class="btn ghost" data-shareapp>📣 Inviter des amis sur l’appli</button>
       <details class="acct acctpill" id="acctbox">
         <summary>👤 Mon compte</summary>
@@ -174,6 +173,7 @@
   <div class="acts"><button class="btn sm" id="share" type="button">Inviter sur WhatsApp</button><button class="btn ghost sm" id="copy" type="button">Copier le lien</button><label class="lsw" id="lswbox" hidden><span class="sr">Changer de ligue</span><select id="lswitch"></select></label><button class="btn ghost sm" id="exit" type="button">🏠 Accueil</button></div>
 </div></div>
 <nav class="ltabs" id="ltabs" aria-label="Dans la ligue"><a href="#jouer" data-tab="jouer">🎯 Prono</a><a href="#classement" data-tab="classement">👥 Joueurs</a><a href="#regles" data-tab="regles">📜 Règles</a><a href="#admin" data-tab="admin" id="lt-admin" hidden>⚙️ Réglages</a></nav>
+<div class="wrap lrx" id="lrulebar"></div>
 <nav class="evbar" id="evbar" aria-label="Événements de la ligue" hidden></nav>
 <div class="tick" id="tickbox" aria-hidden="true" hidden><div id="tick"></div></div>
 <main class="wrap">
@@ -311,7 +311,7 @@
         <label>1er tour : combien sont gardés<input id="ed-n" type="number" min="2" max="59" value="10"></label>
         <label>2e tour : combien sont gardés, puis classés de 1 à ce nombre<input id="ed-k" type="number" min="1" max="10" value="3"></label>
       </div>
-      <label style="margin-top:12px">Barème<select id="ed-bareme"><option value="potes">Le prono des potes (3 étapes)</option><option value="express">Express (tout avant le direct)</option><option value="escalier">Escalier et 2e chance (expert)</option></select></label>
+      <label style="margin-top:12px">Barème<select id="ed-bareme"><option value="potes">Le prono des potes (3 étapes)</option><option value="express">Express (tout avant le direct)</option></select></label>
       <label class="chk" style="margin-top:12px" id="ed-secbox"><input id="ed-second" type="checkbox" checked> Proposer une 2e chance après l'annonce des qualifiés</label>
       <label style="margin-top:12px" id="ed-cbox">Participants, un par ligne : Nom | précision (facultatif)<textarea id="ed-cands" placeholder="Nom du participant | pays, équipe ou région"></textarea></label>
     </div>

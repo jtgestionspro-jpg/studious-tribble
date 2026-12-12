@@ -118,7 +118,7 @@ test('API D1 : événements personnalisés, barème, clôture à l’heure, supp
  assert.equal((await a.q('results',{body:{event:c.id,results:{ans:{film:'a',actrice:'c'}},phase:'done',rev:0}})).status,200);
  let s=await g.q('state');assert.equal(s.boards[c.id][0].pts,3);
  const mfId=s.events.find(e=>e.ref==='mf2027').id;
- assert.equal((await a.q('rules',{body:{bareme:'escalier'}})).status,409,'règle figée après le début de Miss France');
+ assert.equal((await a.q('rules',{body:{bareme:'express'}})).status,409,'règle figée après le début de Miss France');
  assert.equal((await a.q('event',{body:{id:mfId,def}})).status,400,'catalogue non modifiable');
  assert.equal((await a.q('event',{method:'DELETE',body:{event:c.id}})).status,200);
  s=await a.q('state');assert.equal(s.events.length,1);
@@ -297,9 +297,10 @@ test('chaque ligue choisit sa règle pour Miss France (1, 2 ou 3)',async()=>{
  const sa=await run('GET','state',{league:a},ana),sb=await run('GET','state',{league:b},bob);
  assert.equal(sa.league.bareme,'express');assert.equal(sa.events[0].bareme,'express');assert.equal(sb.events[0].bareme,'potes');
  const inv=sa.league.invite;await run('POST','join',{code:inv},bob);
- await run('POST','rules',{league:a,bareme:'escalier'},bob,403);
- await run('POST','rules',{league:a,bareme:'escalier'},ana);
- assert.equal((await run('GET','state',{league:a},bob)).events[0].bareme,'escalier');
+ await run('POST','rules',{league:a,bareme:'express'},bob,403);
+ await run('POST','rules',{league:a,bareme:'express'},ana);
+ await run('POST','rules',{league:a,bareme:'escalier'},ana,400);
+ assert.equal((await run('GET','state',{league:a},bob)).events[0].bareme,'express');
  assert.equal((await run('GET','state',{league:b},bob)).events[0].bareme,'potes');
 });
 
