@@ -129,7 +129,7 @@
       </div></div>
     </div>
   </div>
-  <button type="button" class="chatfab homefab" id="homefab" hidden aria-label="Ouvrir le forum général">💬 Forum</button>
+  <button type="button" class="chatfab homefab" id="homefab" hidden aria-label="Ouvrir le forum général"><span class="fbl">💬 Forum</span><span class="fbo">Déplier ▴</span></button>
   <div id="landing" hidden>
     <div class="marq" aria-hidden="true" hidden>
       <div class="mrow"><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span></div>
@@ -253,7 +253,7 @@
 </section>
 
 <section id="v-salon" hidden>
-  <button type="button" class="chclose" id="chclose" aria-label="Fermer le forum">✕ Fermer</button>
+  <button type="button" class="chclose" id="chclose" aria-label="Fermer le forum">▾ Replier</button>
   <div class="chsw" id="chsw" role="tablist" aria-label="Quel forum"><button type="button" role="tab" data-chat="league" aria-selected="true">💬 Ma ligue</button><button type="button" role="tab" data-chat="forum" aria-selected="false">🌍 Général</button></div>
   <div class="chat">
     <div class="chat-h"><div><b id="chat-title">Le chat de la ligue</b><span class="mute" id="chat-sub">Visible seulement par les membres</span></div><span class="live" aria-hidden="true">EN DIRECT</span></div>
@@ -325,6 +325,7 @@
   <div class="clubnote" id="clubnote" hidden></div>
   </div>
   <div id="sharedpart">
+  <div class="rulepath" id="rulepath" hidden></div>
   <div class="chronoadm" id="chronoadm"></div>
   <div id="resbox">
   <h3 style="margin-top:28px">Résultats de <span id="adm-ev"></span></h3>
@@ -354,7 +355,7 @@
 </section>
 </main>
 
-<button type="button" class="chatfab" id="chatfab" hidden aria-label="Ouvrir le forum">💬 Forum<span class="nbadge" id="unread2" hidden></span></button>
+<button type="button" class="chatfab" id="chatfab" hidden aria-label="Ouvrir le forum"><span class="fbl">💬 Forum</span><span class="nbadge" id="unread2" hidden></span><span class="fbo">Déplier ▴</span></button>
 <nav class="nav"><div>
   <a href="#jouer" data-tab="jouer"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.6 6.7 19.4l1.1-6L3.4 9.3l6-.8z"/></svg>Prono</a>
   <a href="#soiree" data-tab="soiree" id="tab-soiree"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2l4 4 4-4M7 11l2 2-2 2"/></svg>Soirée</a>

@@ -52,7 +52,8 @@ async function act(method,action,body,ok){
 }
 
 /* ---------- Événements ---------- */
-const events=()=>S.data?S.data.events.map(r=>{const e=resolve(r);if(e)e.global=!!r.global;return e;}).filter(Boolean).sort((a,b)=>a.lockAt-b.lockAt):[];
+// Dans l'admin de l'appli, l'événement officiel suit toujours le parcours complet (tours 1 et 2), quelle que soit la règle de la ligue générale.
+const events=()=>S.data?S.data.events.map(r=>{const e=resolve(r.global&&S.cur==='admin'&&S.data.me.owner?{...r,bareme:'potes'}:r);if(e)e.global=!!r.global;return e;}).filter(Boolean).sort((a,b)=>a.lockAt-b.lockAt):[];
 function E(){const l=events();return l.find(e=>e.id===S.view)||l.find(e=>e.phase!=='done')||l[l.length-1]||null;}
 const isSel=(ev=E())=>ev?.format==='sel';
 const isAdmin=()=>S.data?.me.role==='admin';
@@ -461,6 +462,33 @@ function renderRuleBox(){
  if(ev&&!canManage(ev))parts.push('<p class="mute">⭐ Les résultats de '+esc(ev.name)+' sont saisis par l’équipe de Qui l’emporte ? pour toutes les ligues : tu n’as rien à faire, profite de la soirée !</p>');
  box.hidden=!parts.length;box.innerHTML=parts.join('');
 }
+/* Admin de l'appli : 2 écrans séparés, Règle 1 (tours en live) et Règle 2 (Express). Une seule saisie officielle pour les deux. */
+function renderPath(ev){
+ const box=$('#rulepath');if(!box)return;if(!ev||!isSel(ev)){box.innerHTML='';box.hidden=true;return;}box.hidden=false;
+ const k=S.rp||'potes',r=ev.results,q=r.qual.length,f=r.fin.length,rk=r.rank.filter(Boolean).length,t=now(),ph=ev.phase;
+ const t1=ph==='open'&&t<ev.lockAt,t2=ph==='second',exOpen=t<(MF.startAt||ev.lockAt)&&ph==='open';
+ const st=(ok,txt,cls)=>'<span class="rps '+(cls||(ok?'ok':'wait'))+'">'+txt+'</span>';
+ const go=(lbl)=>'<button class="btn ghost sm" type="button" data-rpgo>'+lbl+'</button>';
+ const step=(n,title,status,body,acts)=>'<li><div class="rpn">'+n+'</div><div class="rpc"><div class="rpt"><b>'+title+'</b>'+status+'</div>'+(body?'<p>'+body+'</p>':'')+(acts?'<div class="rpa">'+acts+'</div>':'')+'</div></li>';
+ const res12=step('📣','Saisir les 12 annoncées',st(q===ev.n,q+'/'+ev.n,q===ev.n?'ok':q?'live':'wait'),'Touche chaque Miss au moment où elle est annoncée.',go('Saisir les 12 →'));
+ const res5=step('🎯','Saisir les 5 finalistes',st(f===ev.k,f+'/'+ev.k,f===ev.k?'ok':f?'live':'wait'),'Dès l’annonce des 5 finalistes.',go('Saisir les 5 →'));
+ const resR=step('👑','Classement final',st(rk===ev.k,rk+'/'+ev.k,rk===ev.k?'ok':rk?'live':'wait'),'De la 4e dauphine jusqu’à Miss France.',go('Saisir le classement →')+(ph==='done'?'<button class="btn ghost sm" type="button" data-rpph="show2">↺ Rouvrir (corriger)</button>':rk===ev.k?'<button class="btn sm" type="button" data-rpph="done">✓ Terminer la soirée</button>':''));
+ let body;
+ if(k==='potes')body=step('1','Tour 1 · Les 12 des joueurs',t1?st(1,'Ouvert jusqu’à '+hhmm(ev.lockAt),'live'):st(1,'Fermé','off'),'Les joueurs choisissent et rechangent leurs 12, même pendant le direct. Ferme juste avant l’annonce des 12 (heure modifiable dans le chrono ci-dessous).',t1?'<button class="btn ghost sm danger" type="button" data-chnow>Fermer le tour 1 maintenant</button>':'<button class="btn ghost sm" type="button" data-reopen>↺ Rouvrir le tour 1 (15 min)</button>')
+  +res12
+  +step('2','Tour 2 · Le top 5 des joueurs',t2?st(1,'Ouvert','live'):q===ev.n?st(1,'Fermé','off'):st(0,'S’ouvre avec les 12'),'S’ouvre tout seul quand les 12 sont saisies. Les joueurs classent 5 Miss parmi les 12 et peuvent rechanger jusqu’à ce que tu le fermes.',q===ev.n?(t2?'<button class="btn ghost sm danger" type="button" data-rpph="show2" data-sec="1">Fermer le tour 2</button>':'<button class="btn ghost sm" type="button" data-rpph="second" data-sec="0">↺ Rouvrir le tour 2</button>'):'')
+  +res5+resR;
+ else body=step('1','Pronos Express',exOpen?st(1,'Ouverts jusqu’à 21 h 10','live'):st(1,'Fermés depuis 21 h 10','off'),'Les 12 et le top 5 des joueurs, tout avant 21 h 10. Pas de 2e tour : rien à faire pendant le direct. Les points Express se calculent avec les résultats saisis, même à la fin de l’émission.','')
+  +res12+res5+resR;
+ box.innerHTML='<div class="rpsw"><button type="button" data-rp="potes" aria-pressed="'+(k==='potes')+'">🔴 Règle 1 · En live</button><button type="button" data-rp="express" aria-pressed="'+(k==='express')+'">⚡ Règle 2 · Express</button></div>'
+  +'<p class="mute rpnote">'+(k==='potes'?'Le parcours de la soirée pour les ligues en Règle 1.':'Le parcours de la soirée pour les ligues Express.')+' Les résultats que tu saisis (12, 5, classement) comptent pour les 2 règles en même temps.</p><ol class="rpl">'+body+'</ol>';
+}
+document.addEventListener('click',async e=>{
+ const sw=e.target.closest('[data-rp]');if(sw){S.rp=sw.dataset.rp;renderPath(E());return;}
+ if(e.target.closest('[data-rpgo]')){$('#remote')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+ const ph=e.target.closest('[data-rpph]');if(ph){const ev=E();if(!ev)return;const r={...ev.results};if(ph.dataset.sec)r.secDone=ph.dataset.sec==='1';
+  await writeResults(ev,r,ph.dataset.rpph,{done:'Soirée terminée : classements définitifs.',show2:ph.dataset.sec?'Tour 2 fermé.':'Rouvert : tu peux corriger.',second:'Tour 2 rouvert : les joueurs peuvent rechanger leur top 5.'}[ph.dataset.rpph]);}
+});
 function renderAdmin(){
  if(!canAdmin())return;renderEvAdmin();renderRuleBox();
  const ev=E(),mine=canManage(ev);
@@ -472,7 +500,7 @@ function renderAdmin(){
  $('#leaguepart').hidden=true;$('#ownertop').after($('#sharedpart'));
  $('#regie-h').textContent=top?'Réglages de cette ligue':'Réglages';$('#regie-p').textContent=top?'Ses événements et sa règle de jeu. Les résultats officiels se saisissent plus haut.':'Toi seul vois cet onglet. Ce que tu touches ici s\'affiche chez tous les membres de la ligue.';$('#resbox').hidden=!ev||!mine;$('#clubnote').hidden=!ev||mine;
  if(ev&&!mine)$('#clubnote').innerHTML='<b>⭐ '+esc(ev.name)+' est un événement officiel.</b><p class="mute">Il est joué dans toutes les ligues. L’équipe de Qui l’emporte ? règle le chrono et saisit les résultats pour tout le monde : tu n’as rien à faire, profite de la soirée !</p>';
- renderChronoAdm(mine?ev:null);if(!ev||!mine)return;
+ renderChronoAdm(mine?ev:null);renderPath(top&&mine?ev:null);if(!ev||!mine)return;
  $('#adm-ev').textContent=ev.name+(ev.global?' · pour toutes les ligues':'');
  $('#phases').innerHTML=phaseList(ev).map(([k,t])=>'<button class="btn ghost" type="button" data-phase="'+k+'" aria-pressed="'+(ev.phase===k)+'">'+t+'</button>').join('');
  $('#man-sel').hidden=!isSel(ev);renderRemote();renderTours(ev);
@@ -841,7 +869,7 @@ function dragFab(b){
  b.addEventListener('click',e=>{if(moved){e.stopImmediatePropagation();e.preventDefault();moved=false;}},true);
  b.addEventListener('fabplace',place);addEventListener('resize',place);place();
 }
-document.querySelectorAll('.chatfab').forEach(dragFab);
+// La bulle n'est plus déplaçable : le forum est une barre dépliante au-dessus du menu du bas.
 $('#chclose').addEventListener('click',()=>{if(S.fromHome){S.fromHome=false;exit();return;}location.hash=S.back||'jouer';});
 $('#homefab').addEventListener('click',()=>{if(!me?.public)return;S.fromHome=true;enter(me.public.id,'salon');});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-inv]');if(!b)return;const x=invite();if(!x)return;
@@ -926,3 +954,7 @@ setInterval(()=>{if(me&&!S.data&&!S.demo&&!document.hidden&&!$('#lobby').hidden)
 setInterval(async()=>{if(!me||!S.data||S.demo||document.hidden)return;try{const m=await call('GET','me');if(!S.data)return;me=m;renderUnread();if(S.cur==='salon')renderChat();}catch{}},20000);
 // Toucher le fond grisé ferme la bulle du forum.
 document.addEventListener('click',e=>{if(e.target===document.body&&!$('#v-salon').hidden)$('#chclose')?.click();});
+// Hauteur réelle du menu du bas, pour poser la barre du forum juste au-dessus.
+{const g=$('#gnav'),set=()=>document.documentElement.style.setProperty('--navh',(g&&!g.hidden?g.offsetHeight:0)+'px');if(g&&window.ResizeObserver)new ResizeObserver(set).observe(g);addEventListener('resize',set);setInterval(set,1500);set();}
+// Voile gris du forum : piloté par une classe (certains téléphones ne rafraîchissent pas :has() à la fermeture).
+{const v=$('#v-salon'),sync=()=>document.body.classList.toggle('forum-open',!!v&&!v.hidden&&!$('#arena').hidden);if(v){new MutationObserver(sync).observe(v,{attributes:true,attributeFilter:['hidden']});new MutationObserver(sync).observe($('#arena'),{attributes:true,attributeFilter:['hidden']});}addEventListener('hashchange',sync);sync();}

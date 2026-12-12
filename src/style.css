@@ -716,6 +716,32 @@ body.boot #lobby::before{content:'Chargement…';display:block;text-align:center
 .chatfab.drag{transition:none;transform:scale(1.12);box-shadow:0 12px 28px rgba(0,0,0,.35)}
 @media (max-width:699px){
  #v-salon:not([hidden]){inset:auto 8px calc(8px + env(safe-area-inset-bottom)) 8px;height:min(80dvh,680px);border-radius:24px;box-shadow:0 -10px 50px rgba(0,0,0,.35);animation:bubbleup .22s ease-out}
- body:has(#v-salon:not([hidden]))::after{content:'';position:fixed;inset:0;background:rgba(10,20,60,.45);z-index:69}
 }
 @keyframes bubbleup{from{transform:translateY(30px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+/* V19 : admin, 2 parcours Règle 1 / Règle 2 */
+.rulepath{margin:12px 0 18px}
+.rpsw{display:flex;gap:6px;background:var(--line);padding:5px;border-radius:16px}
+.rpsw button{flex:1;min-height:48px;border:0;border-radius:12px;font:inherit;font-weight:800;font-size:14px;background:transparent;color:inherit;cursor:pointer}
+.rpsw button[aria-pressed=true]{background:var(--card,#fff);box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.rpsw button[data-rp=potes][aria-pressed=true]{color:#c2185b}.rpsw button[data-rp=express][aria-pressed=true]{color:#a66b00}
+.rpnote{font-size:13px;margin:8px 2px}
+.rpl{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.rpl>li{display:flex;gap:10px;padding:12px;border:2px solid var(--line);border-radius:16px;background:var(--card,#fff)}
+.rpn{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:var(--line)}
+.rpc{flex:1;min-width:0}.rpt{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.rpt b{font-size:16px}
+.rpc p{margin:4px 0 0;font-size:14px;line-height:1.35;opacity:.85}.rpa{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.rps{font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.rps.ok{background:#d7f5e1;color:#127a3a}.rps.live{background:#ffe3ec;color:#c2185b}.rps.off{background:#e6e8f0;color:#4a5070}.rps.wait{background:#fff3cf;color:#8a6200}
+/* V19 : forum = barre dépliante au-dessus du menu du bas (plus de bulle flottante) */
+.chatfab,.chatfab.homefab{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:calc(var(--navh,64px) + 6px + env(safe-area-inset-bottom))!important;width:auto!important;height:44px!important;min-height:0;border-radius:14px!important;padding:0 14px!important;font-size:15px!important;display:flex;align-items:center;gap:8px;transform:none!important;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+.chatfab::before{content:none!important}
+.chatfab .fbl{font-weight:800}.chatfab .fbo{margin-left:auto;font-size:13px;opacity:.9;font-weight:700}
+.chatfab .nbadge{position:static!important;font-size:12px;background:#fff;color:var(--red);padding:2px 8px;border-radius:99px;font-weight:800}
+.chatfab[hidden]{display:none!important}
+body:has(#act:not([hidden])) .chatfab{bottom:calc(var(--navh,64px) + 70px + env(safe-area-inset-bottom))!important}
+.hpane{margin-bottom:120px}#arena main.wrap{padding-bottom:130px}
+body:has(#act:not([hidden])) .chatfab{bottom:calc(var(--navh,64px) + 6px + env(safe-area-inset-bottom))!important}
+.act{bottom:calc(var(--navh,64px) + 58px + env(safe-area-inset-bottom))}
+body:has(#v-salon:not([hidden])){overflow:auto}
+body.forum-open{overflow:hidden}
+@media (max-width:699px){body.forum-open::after{content:''!important;position:fixed;inset:0;background:rgba(10,20,60,.45);z-index:69}}
