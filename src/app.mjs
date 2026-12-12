@@ -393,7 +393,7 @@ function renderVotes(){
 /* ---------- Régie ---------- */
 /** Chrono du direct : l'organisateur règle l'heure limite des choix et peut la décaler pendant l'émission. */
 function renderChronoAdm(ev){
- const box=$('#chronoadm');if(!ev||ev.phase!=='open'){box.innerHTML=ev&&ev.phase!=='open'?'<div class="cha"><p class="mute">Les choix du tour 1 sont fermés pour '+esc(ev.name)+'. Erreur ? Tu peux les rouvrir à tout moment (les résultats déjà saisis sont gardés).</p><div class="chrow"><button class="btn sm" type="button" data-reopen>↺ Rouvrir le tour 1 (15 min)</button></div></div>':'';return;}
+ const box=$('#chronoadm');if(!ev||ev.phase!=='open'){box.innerHTML=ev&&ev.phase!=='open'?'<div class="cha"><p class="mute">Les choix du tour 1 sont fermés pour '+esc(ev.name)+'. Erreur ? Tu peux les rouvrir à tout moment (les résultats déjà saisis sont gardés).</p><div class="chrow"><button class="btn sm" type="button" data-reopen>↺ Rouvrir le tour 1</button></div></div>':'';return;}
  const d=ev.lockAt-now(),what=isSel(ev)?'des '+ev.n+' '+esc(ev.qual):'des réponses';
  box.innerHTML='<div class="cha"><div><span class="ic" aria-hidden="true">⏱</span><b>Chrono du direct</b><p class="mute">Fin des choix '+what+' : <b>'+esc(fmtDate(ev.lockAt))+'</b>'+(d>0?' · dans '+clock2(d):' · déjà passée')+'. Règle 1 : clôture prévue à 22 h 45 au plus tard, ferme avant l’annonce des 12 si elle arrive plus tôt. Express ferme de toute façon à 21 h 10.</p></div>'+
   '<div class="chrow"><input type="datetime-local" id="ch-at" value="'+toLocal(ev.lockAt)+'" aria-label="Heure de fin des choix"><button class="btn sm" type="button" data-chset>Enregistrer</button></div>'+
@@ -474,7 +474,7 @@ function renderPath(ev){
  const res5=step('🎯','Saisir les 5 finalistes',st(f===ev.k,f+'/'+ev.k,f===ev.k?'ok':f?'live':'wait'),'Dès l’annonce des 5 finalistes.',go('Saisir les 5 →'));
  const resR=step('👑','Classement final',st(rk===ev.k,rk+'/'+ev.k,rk===ev.k?'ok':rk?'live':'wait'),'De la 4e dauphine jusqu’à Miss France.',go('Saisir le classement →')+(ph==='done'?'<button class="btn ghost sm" type="button" data-rpph="show2">↺ Rouvrir (corriger)</button>':rk===ev.k?'<button class="btn sm" type="button" data-rpph="done">✓ Terminer la soirée</button>':''));
  let body;
- if(k==='potes')body=step('1','Tour 1 · Les 12 des joueurs',t1?st(1,'Ouvert jusqu’à '+hhmm(ev.lockAt),'live'):st(1,'Fermé','off'),'Les joueurs choisissent et rechangent leurs 12, même pendant le direct. Ferme juste avant l’annonce des 12 (heure modifiable dans le chrono ci-dessous).',t1?'<button class="btn ghost sm danger" type="button" data-chnow>Fermer le tour 1 maintenant</button>':'<button class="btn ghost sm" type="button" data-reopen>↺ Rouvrir le tour 1 (15 min)</button>')
+ if(k==='potes')body=step('1','Tour 1 · Les 12 des joueurs',t1?st(1,'Ouvert jusqu’à '+hhmm(ev.lockAt),'live'):st(1,'Fermé','off'),'Les joueurs choisissent et rechangent leurs 12, même pendant le direct. Ferme juste avant l’annonce des 12 (heure modifiable dans le chrono ci-dessous).',t1?'<button class="btn ghost sm danger" type="button" data-chnow>Fermer le tour 1 maintenant</button>':'<button class="btn ghost sm" type="button" data-reopen>↺ Rouvrir le tour 1</button>')
   +res12
   +step('2','Tour 2 · Le top 5 des joueurs',t2?st(1,'Ouvert','live'):q===ev.n?st(1,'Fermé','off'):st(0,'S’ouvre avec les 12'),'S’ouvre tout seul quand les 12 sont saisies. Les joueurs classent 5 Miss parmi les 12 et peuvent rechanger jusqu’à ce que tu le fermes.',q===ev.n?(t2?'<button class="btn ghost sm danger" type="button" data-rpph="show2" data-sec="1">Fermer le tour 2</button>':'<button class="btn ghost sm" type="button" data-rpph="second" data-sec="0">↺ Rouvrir le tour 2</button>'):'')
   +res5+resR;
@@ -724,7 +724,7 @@ document.addEventListener('click',async e=>{
  const t=e.target,ev=E();
  if(t.closest('[data-chset]')){const v=new Date($('#ch-at').value).getTime();if(Number.isFinite(v))await act('POST','event',{id:ev.id,lockAt:v},'Fin des choix réglée à '+hhmm(v)+'.');return;}
  const ca=t.closest('[data-chadd]');if(ca){const v=Math.max(now()+60e3,ev.lockAt)+(+ca.dataset.chadd)*60e3;const w=+ca.dataset.chadd<0?ev.lockAt-5*60e3:v;await act('POST','event',{id:ev.id,lockAt:w},'Fin des choix : '+hhmm(w)+'.');return;}
- if(t.closest('[data-reopen]')){await act('POST','event',{id:ev.id,lockAt:Math.max(ev.lockAt,now()+15*60e3)},'Heure de fin repoussée.');const e2=E();await writeResults(e2,e2.results,'open','Tour 1 rouvert : les joueurs peuvent rechanger leurs choix.');return;}
+ if(t.closest('[data-reopen]')){const to=ev.ref===MF.id&&now()<MF.lockAt-15*60e3?MF.lockAt:Math.max(ev.lockAt,now()+15*60e3);await act('POST','event',{id:ev.id,lockAt:to},'Fin du tour 1 : '+hhmm(to)+'.');const e2=E();await writeResults(e2,e2.results,'open','Tour 1 rouvert : les joueurs peuvent rechanger leurs choix.');return;}
  if(t.closest('[data-chnow]')){await act('POST','event',{id:ev.id,lockAt:now()},'Choix fermés.');return;}
  const em=t.closest('[data-emo]');if(em){const m=$('#message'),i=m.selectionStart??m.value.length;m.value=(m.value.slice(0,i)+em.dataset.emo+m.value.slice(m.selectionEnd??i)).slice(0,400);m.focus();m.selectionStart=m.selectionEnd=i+em.dataset.emo.length;return;}
  const lg=t.closest('[data-league]');if(lg){enter(lg.dataset.league);return;}
