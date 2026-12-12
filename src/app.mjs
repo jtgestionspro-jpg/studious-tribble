@@ -392,7 +392,7 @@ function renderVotes(){
 /* ---------- Régie ---------- */
 /** Chrono du direct : l'organisateur règle l'heure limite des choix et peut la décaler pendant l'émission. */
 function renderChronoAdm(ev){
- const box=$('#chronoadm');if(!ev||ev.phase!=='open'){box.innerHTML=ev&&ev.phase!=='open'?'<p class="mute">Les choix sont fermés pour '+esc(ev.name)+'.</p>':'';return;}
+ const box=$('#chronoadm');if(!ev||ev.phase!=='open'){box.innerHTML=ev&&ev.phase!=='open'?'<div class="cha"><p class="mute">Les choix du tour 1 sont fermés pour '+esc(ev.name)+'. Erreur ? Tu peux les rouvrir à tout moment (les résultats déjà saisis sont gardés).</p><div class="chrow"><button class="btn sm" type="button" data-reopen>↺ Rouvrir le tour 1 (15 min)</button></div></div>':'';return;}
  const d=ev.lockAt-now(),what=isSel(ev)?'des '+ev.n+' '+esc(ev.qual):'des réponses';
  box.innerHTML='<div class="cha"><div><span class="ic" aria-hidden="true">⏱</span><b>Chrono du direct</b><p class="mute">Fin des choix '+what+' : <b>'+esc(fmtDate(ev.lockAt))+'</b>'+(d>0?' · dans '+clock2(d):' · déjà passée')+'. Règle 1 : clôture prévue à 22 h 45 au plus tard, ferme avant l’annonce des 12 si elle arrive plus tôt. Express ferme de toute façon à 21 h 10.</p></div>'+
   '<div class="chrow"><input type="datetime-local" id="ch-at" value="'+toLocal(ev.lockAt)+'" aria-label="Heure de fin des choix"><button class="btn sm" type="button" data-chset>Enregistrer</button></div>'+
@@ -454,7 +454,7 @@ const phaseList=ev=>ev.format==='q'?[['open','Pronos ouverts'],['show','Pronos f
 function renderRuleBox(){
  const ev=E(),pub=!!S.data.league.public,box=$('#rulebox'),x=invite(),parts=[];
  if(!pub&&isAdmin()&&ev&&isSel(ev)&&ev.global){
-  const open=!locked(ev)&&ev.phase==='open';
+  const open=(!locked(ev)&&ev.phase==='open')||isOwner();
   parts.push('<h3 class="dh">📜 Règle de ta ligue</h3><p class="mute">'+(open?'Tu peux la changer jusqu’à '+hhmm(ev.lockAt)+'. Tous les membres la voient dans l’onglet Règles.':'Miss France a commencé : la règle ne change plus.')+'</p><select data-lrule'+(open?'':' disabled')+'>'+ruleOpts(ev.bareme).map(k=>'<option value="'+k+'"'+(k===ev.bareme?' selected':'')+'>Règle '+(Object.keys(BAR).indexOf(k)+1)+' · '+esc(BAR[k].name)+'</option>').join('')+'</select>');
  }
  if(!pub&&x)parts.push('<h3 class="dh">📨 Inviter dans la ligue</h3><p>Code : <b class="code">'+esc(x.code)+'</b></p><div class="acts"><button class="btn sm" type="button" data-inv="wa">Inviter sur WhatsApp</button><button class="btn ghost sm" type="button" data-inv="copy">Copier le lien</button></div>');
@@ -697,6 +697,7 @@ document.addEventListener('click',async e=>{
  const t=e.target,ev=E();
  if(t.closest('[data-chset]')){const v=new Date($('#ch-at').value).getTime();if(Number.isFinite(v))await act('POST','event',{id:ev.id,lockAt:v},'Fin des choix réglée à '+hhmm(v)+'.');return;}
  const ca=t.closest('[data-chadd]');if(ca){const v=Math.max(now()+60e3,ev.lockAt)+(+ca.dataset.chadd)*60e3;const w=+ca.dataset.chadd<0?ev.lockAt-5*60e3:v;await act('POST','event',{id:ev.id,lockAt:w},'Fin des choix : '+hhmm(w)+'.');return;}
+ if(t.closest('[data-reopen]')){await act('POST','event',{id:ev.id,lockAt:Math.max(ev.lockAt,now()+15*60e3)},'Heure de fin repoussée.');const e2=E();await writeResults(e2,e2.results,'open','Tour 1 rouvert : les joueurs peuvent rechanger leurs choix.');return;}
  if(t.closest('[data-chnow]')){await act('POST','event',{id:ev.id,lockAt:now()},'Choix fermés.');return;}
  const em=t.closest('[data-emo]');if(em){const m=$('#message'),i=m.selectionStart??m.value.length;m.value=(m.value.slice(0,i)+em.dataset.emo+m.value.slice(m.selectionEnd??i)).slice(0,400);m.focus();m.selectionStart=m.selectionEnd=i+em.dataset.emo.length;return;}
  const lg=t.closest('[data-league]');if(lg){enter(lg.dataset.league);return;}

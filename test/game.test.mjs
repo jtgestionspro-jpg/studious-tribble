@@ -118,7 +118,8 @@ test('API D1 : événements personnalisés, barème, clôture à l’heure, supp
  assert.equal((await a.q('results',{body:{event:c.id,results:{ans:{film:'a',actrice:'c'}},phase:'done',rev:0}})).status,200);
  let s=await g.q('state');assert.equal(s.boards[c.id][0].pts,3);
  const mfId=s.events.find(e=>e.ref==='mf2027').id;
- assert.equal((await a.q('rules',{body:{bareme:'express'}})).status,409,'règle figée après le début de Miss France');
+ assert.equal((await g.q('rules',{body:{bareme:'express'}})).status,403,'seul l’organisateur change la règle');
+ assert.equal((await a.q('rules',{body:{bareme:'express'}})).status,200,'l’équipe de l’appli garde la main après le début');
  assert.equal((await a.q('event',{body:{id:mfId,def}})).status,400,'catalogue non modifiable');
  assert.equal((await a.q('event',{method:'DELETE',body:{event:c.id}})).status,200);
  s=await a.q('state');assert.equal(s.events.length,1);

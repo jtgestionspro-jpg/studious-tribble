@@ -237,7 +237,8 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    if(method==='POST'&&action==='rules'){
     if(m.league===GLOBAL){if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');await store.ensureLeague?.({id:GLOBAL,invite:'CATALOGUE',name:'Ligue générale',created:0,bareme:'potes'});}else admin(m);
     if((isPub(m.league)&&m.league!==GLOBAL)||!['potes','express'].includes(body.bareme))throw fail(400,'Règle inconnue.');
-    if((await globals(now)).some(r=>r.phase!=='done'&&(r.phase!=='open'||Math.min(r.lockAt,r.ref===MF.id?MF.startAt:Infinity)<=now)))throw fail(409,'La soirée a commencé : la règle ne change plus.');
+    // L'équipe de l'appli garde la main à tout moment (correction pendant ou après le direct).
+    if(!isOwner(acc)&&(await globals(now)).some(r=>r.phase!=='done'&&(r.phase!=='open'||Math.min(r.lockAt,r.ref===MF.id?MF.startAt:Infinity)<=now)))throw fail(409,'La soirée a commencé : la règle ne change plus.');
     await store.setBareme(m.league,body.bareme);return {status:200,data:{saved:true}};
    }
    if(method==='POST'&&action==='pick'){
