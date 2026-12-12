@@ -162,7 +162,7 @@ function ensureOrder(ev){
 function rankList(ids,ev,{cut,gold,dis,key,goldTxt,cutTxt='À partir d’ici : éliminées',restTxt='Qualifiées',mark=null}){
  const row=(id,i)=>(i===cut?'<li class="rcut">✂️ '+cutTxt+'</li>':'')+(i===0&&gold?'<li class="rtag gold">'+goldTxt+'</li>':'')+(i===gold&&gold?'<li class="rtag">'+restTxt+'</li>':'')+
   '<li class="rrow '+(i<gold?'gold':i<cut?(mark?'s2':'in'):'out')+(mark?(mark.has(id)?' mine':' notmine'):'')+'" data-rid="'+esc(id)+'"><span class="rh" aria-hidden="true"'+(dis?' hidden':'')+'>⠿</span><em>'+(i+1)+'</em>'+av(nm(id,ev),id)+'<span class="rn"><b>'+esc(nm(id,ev))+'</b>'+(sub(ev.by[id])?'<small>'+esc(sub(ev.by[id]))+'</small>':'')+(mark?'<span class="rmk">'+(mark.has(id)?'✓ dans tes 12':'pas dans tes 12')+'</span>':'')+'</span>'+
-  (dis?'':'<span class="rbt"><button type="button" class="rmv" data-rmv="'+key+'|'+esc(id)+'|-1" aria-label="Monter"'+(i===0?' disabled':'')+'>▲</button><button type="button" class="rmv" data-rmv="'+key+'|'+esc(id)+'|1" aria-label="Descendre"'+(i===ids.length-1?' disabled':'')+'>▼</button></span>')+'</li>';
+  (dis?'':'<span class="rbt"><button type="button" class="rmv" data-rmv="'+key+'|'+esc(id)+'|-1" aria-label="Monter"'+(i===0?' disabled':'')+'>▲</button><button type="button" class="rmv" data-rmv="'+key+'|'+esc(id)+'|1" aria-label="Descendre"'+(i===ids.length-1?' disabled':'')+'>▼</button>'+(cut&&cut<ids.length?(i<cut?'<button type="button" class="rx rxout" data-rto="'+key+'|'+esc(id)+'|'+cut+'" aria-label="Sortir de mes '+cut+'" title="Sortir de mes '+cut+'">✕</button>':'<button type="button" class="rx rxin" data-rto="'+key+'|'+esc(id)+'|'+(cut-1)+'" aria-label="Mettre dans mes '+cut+'" title="Mettre dans mes '+cut+'">＋</button>'):'')+'</span>')+'</li>';
  return '<ol class="rlist" data-rl="'+key+'"'+(dis?' data-dis="1"':'')+'>'+ids.map(row).join('')+'</ol>';
 }
 function moveIn(key,id,to){
@@ -1198,3 +1198,6 @@ applyTheme(thGet());
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>applyTheme(thGet()));
 $('#thbtn')?.addEventListener('click',()=>{const t=thGet(),dark=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;thSet(dark?'light':'dark');});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-theme-set]');if(b)thSet(b.dataset.themeSet);});
+
+/* Raccourcis : ✕ sort une Miss de tes 12 (elle passe 13e), ＋ la remet dans tes 12 (en 12e, la 12e d'avant sort). */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rto]');if(!b)return;const [k,id,to]=b.dataset.rto.split('|');moveIn(k,id,+to);});
