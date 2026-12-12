@@ -872,3 +872,5 @@ body.forum-open #gnav{z-index:80}
 .vmodes.hmr{display:flex;flex-wrap:nowrap;gap:6px}.vmodes.hmr .pill{flex:1 1 0;width:auto;font-size:.8rem;padding:9px 6px;white-space:nowrap}
 .hrl{width:100%;margin-top:12px}
 #enter .rules label.rule{display:none}#enter .rules{grid-template-columns:1fr}
+/* V28 top 5 : compte à rebours */
+.secleft{display:inline-block;background:#fff4d6;color:#8a5a00;border-radius:8px;padding:1px 6px}

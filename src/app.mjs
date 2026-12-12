@@ -1,4 +1,4 @@
-import {MF,BAR,TEMPLATES,resolve,maxPts,stair,stairV,rp,V1,V2,isLocked,secOpen,hasRes,slug} from './game.mjs';
+import {MF,BAR,TEMPLATES,resolve,maxPts,stair,stairV,rp,V1,V2,isLocked,secOpen,SEC_MIN,hasRes,slug} from './game.mjs';
 import {createCore} from './core.mjs';
 import {memoryStore} from './memory.mjs';
 
@@ -69,7 +69,7 @@ const first=(id,ev=E())=>{const n=nm(id,ev);return /^Miss /.test(n)?n.slice(5):n
 const mine=(ev=E())=>ev?S.data.mine[ev.id]:null;
 const board=(ev=E())=>ev?S.data.boards[ev.id]||[]:[];
 const locked=(ev=E())=>!ev||isLocked(ev,now());
-const secShown=()=>isSel()&&E().second&&(secOpen(E())||(E().results.qual.length===E().n&&locked()));
+const secShown=()=>isSel()&&E().second&&(secOpen(E(),now())||(E().results.qual.length===E().n&&locked()));
 const canEdit=()=>!!E()&&!locked();
 function loadDraft(){
  const ev=E();if(!ev)return;const p=mine(ev);
@@ -212,12 +212,12 @@ function renderQs(){
 }
 function renderSec(){
  const box=$('#sec');box.hidden=!secShown();if(box.hidden)return;
- const ev=E(),r=ev.results,ed=secOpen(ev),p=mine(ev),pt=ev.bareme==='potes';
+ const ev=E(),r=ev.results,ed=secOpen(ev,now()),p=mine(ev),pt=ev.bareme==='potes';
  if(!S.sec.dirty){const sv0=(p?.second||[]).filter(x=>r.qual.includes(x)),pq=(p?.qual||[]).filter(x=>r.qual.includes(x)&&!sv0.includes(x));S.sec.order=[...sv0,...pq,...r.qual.filter(x=>!sv0.includes(x)&&!pq.includes(x))];S.sec.rank=S.sec.order.slice(0,ev.k);S.sec.slot=0;}
  const lost=(p?.rank||[]).filter(x=>x&&!r.qual.includes(x)).length;
  $('#sec-tag').textContent=pt?'ÉTAPE 2':'2e CHANCE';
  $('#sec-title').textContent=ed?'Les '+ev.n+' sont tombés !':pt?'Finalistes enregistrés':'2e chance fermée';
- $('#sec-txt').textContent=pt?(ed?'Choisis tes '+ev.k+' finalistes parmi les vrais '+ev.qual+', directement dans l’ordre. Chaque finaliste trouvé rapporte 2 pts s’il était dans ta liste de départ, 1 sinon, puis '+Array.from({length:ev.k},(_,i)=>rp(i)).join(', ')+' pts pour chaque place exacte. Ça ferme à l’annonce des finalistes.':'C’est fermé. Ta liste est enregistrée, place au suspense.')
+ $('#sec-txt').textContent=pt?(ed?'Choisis tes '+ev.k+' finalistes parmi les vrais '+ev.qual+', directement dans l’ordre. Chaque finaliste trouvé rapporte 2 pts s’il était dans ta liste de départ, 1 sinon, puis '+Array.from({length:ev.k},(_,i)=>rp(i)).join(', ')+' pts pour chaque place exacte. Bonus : +1 par finaliste déjà dans tes 12. '+(r.secUntil?'⏳ Ça ferme à '+hhmm(r.secUntil)+' ('+SEC_MIN+' min après l’annonce des 12).':'Ça ferme '+SEC_MIN+' min après l’annonce des 12.'):'C’est fermé. Ta liste est enregistrée, place au suspense.')
   :ed?(lost?'Aïe, '+lost+(lost>1?' noms de ton podium sont éliminés. ':' nom de ton podium est éliminé. '):'')+'Refais ton podium avec les vrais '+ev.qual+'. Ça rapporte moitié moins que ton prono d’avant, et on garde ton meilleur des deux.':'Tes deux podiums sont enregistrés, on garde le meilleur.';
  const t5=S.sec.rank;
  const mk=new Set(p?.qual||[]),hit=r.qual.filter(x=>mk.has(x)).length;
@@ -523,7 +523,7 @@ function renderRuleBox(){
 function renderPath(ev){
  const box=$('#rulepath');if(!box)return;if(!ev||!isSel(ev)){box.innerHTML='';box.hidden=true;return;}box.hidden=false;
  const k=S.rp||'potes',r=ev.results,q=r.qual.length,f=r.fin.length,rk=r.rank.filter(Boolean).length,t=now(),ph=ev.phase;
- const t1=ph==='open'&&t<ev.lockAt,t2=ph==='second',exOpen=t<Math.min(ev.lockAt,MF.expressAt||MF.startAt)&&ph==='open';
+ const t1=ph==='open'&&t<ev.lockAt,t2=secOpen(ev,t),exOpen=t<Math.min(ev.lockAt,MF.expressAt||MF.startAt)&&ph==='open';
  const st=(ok,txt,cls)=>'<span class="rps '+(cls||(ok?'ok':'wait'))+'">'+txt+'</span>';
  const go=(lbl)=>'<button class="btn ghost sm" type="button" data-rpgo>'+lbl+'</button>';
  const step=(n,title,status,body,acts)=>'<li><div class="rpn">'+n+'</div><div class="rpc"><div class="rpt"><b>'+title+'</b>'+status+'</div>'+(body?'<p>'+body+'</p>':'')+(acts?'<div class="rpa">'+acts+'</div>':'')+'</div></li>';
@@ -533,7 +533,7 @@ function renderPath(ev){
  let body;
  if(k==='potes')body=step('1','Tour 1 · Les 12 des joueurs',t1?st(1,'Ouvert jusqu’à '+hhmm(ev.lockAt),'live'):st(1,'Fermé','off'),'Les joueurs choisissent et rechangent leurs 12, même pendant le direct. Ferme juste avant l’annonce des 12 (heure modifiable dans le chrono ci-dessous).',t1?'<button class="btn ghost sm danger" type="button" data-chnow>Fermer le tour 1 maintenant</button>':'<button class="btn ghost sm" type="button" data-reopen>↺ Rouvrir le tour 1</button>')
   +res12
-  +step('2','Tour 2 · Le top 5 des joueurs',t2?st(1,'Ouvert','live'):q===ev.n?st(1,'Fermé','off'):st(0,'S’ouvre avec les 12'),'S’ouvre tout seul quand les 12 sont saisies. Les joueurs classent 5 Miss parmi les 12 et peuvent rechanger jusqu’à ce que tu le fermes.',q===ev.n?(t2?'<button class="btn ghost sm danger" type="button" data-rpph="show2" data-sec="1">Fermer le tour 2</button>':'<button class="btn ghost sm" type="button" data-rpph="second" data-sec="0">↺ Rouvrir le tour 2</button>'):'')
+  +step('2','Tour 2 · Le top 5 des joueurs',t2?st(1,'Ouvert'+(ev.results.secUntil?' jusqu’à '+hhmm(ev.results.secUntil):''),'live'):q===ev.n?st(1,'Fermé','off'):st(0,'S’ouvre avec les 12'),'S’ouvre tout seul quand les 12 sont saisies, pour '+SEC_MIN+' min. Les joueurs classent 5 Miss parmi les 12 et peuvent rechanger jusqu’à la fermeture (auto, ou ton bouton). « Rouvrir » redonne '+SEC_MIN+' min.',q===ev.n?(t2?'<button class="btn ghost sm danger" type="button" data-rpph="show2" data-sec="1">Fermer le tour 2</button>':'<button class="btn ghost sm" type="button" data-rpph="second" data-sec="0">↺ Rouvrir le tour 2</button>'):'')
   +res5+resR;
  else body=step('1','Pronos Express',exOpen?st(1,'Ouverts jusqu’à 22 h','live'):st(1,'Fermés depuis 22 h','off'),'Les 12 et le top 5 des joueurs, tout avant 22 h. Pas de 2e tour : rien à faire pendant le direct. Les points Express se calculent avec les résultats saisis, même à la fin de l’émission.','')
   +res12+res5+resR;
@@ -610,7 +610,7 @@ function renderRemote(){
 }
 async function writeResults(ev,results,phase,msg){
  if(S.busy)return;S.busy++;
- try{await call('POST','results',{league:S.lid,event:ev.id,results,phase,rev:ev.rev});$('#r-msg').textContent=msg||'';if(S.demo)await demoBots();await refresh();}
+ try{await call('POST','results',{league:S.lid,event:ev.id,results,phase,rev:ev.rev,reopen:phase==='second'&&ev.phase==='second'&&!secOpen(ev,now())});$('#r-msg').textContent=msg||'';if(S.demo)await demoBots();await refresh();}
  catch(e){$('#r-msg').textContent=e.message;await refresh().catch(()=>{});}
  finally{S.busy--;}
 }
@@ -782,7 +782,7 @@ async function startDemo(){
 /** Dans l'essai, les amis fictifs jouent l'étape 2 dès qu'elle s'ouvre. */
 async function demoBots(){
  const st=await S.demo('GET','state',{league:S.lid},S.token);
- for(const row of st.data.events){const ev=resolve(row);if(!ev||!secOpen(ev))continue;
+ for(const row of st.data.events){const ev=resolve(row);if(!ev||!secOpen(ev,now()))continue;
   for(const b of S.bots){const q=ev.results.qual,start=b.from%q.length;await S.demo('POST','pick',{league:S.lid,event:ev.id,kind:'second',data:{second:[...q.slice(start),...q.slice(0,start)].slice(0,ev.k)}},b.token);}}
 }
 function invite(){
@@ -1005,11 +1005,11 @@ async function loadHomeMiss(){
  }catch(e){$('#hm-list').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
 }
 function renderHomeMiss(){
- const H=S.hm;if(!H)return;const ev=H.ev,t=H.now+Date.now()-H.base,ex=H.rule==='express',tour2=!ex&&secOpen(ev),open=tour2||!isLocked(ev,t);
+ const H=S.hm;if(!H)return;const ev=H.ev,t=H.now+Date.now()-H.base,ex=H.rule==='express',tour2=!ex&&secOpen(ev,t),open=tour2||!isLocked(ev,t);
  const mk=new Set(H.p?.qual||[]),o=sameRule(H.rule,H.lid);
  {const rx=$('#hm-rx');if(rx.dataset.k!==H.rule){rx.dataset.k=H.rule;rx.innerHTML=ruleX(H.rule,{mini:true});}}
  $('#hm-sub').innerHTML=(ex?'<b>Avant 22 h</b> : donne ton top 12 dans l’ordre, du 1er au 12e. Tes <b>'+ev.k+' premières</b> sont ton podium (Miss France, puis ses dauphines). À 22 h, c’est figé.'
-  :tour2?'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
+  :tour2?'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! '+(ev.results.secUntil?'<b class="secleft">⏳ Tu as jusqu’à '+hhmm(ev.results.secUntil)+' ('+Math.max(1,Math.ceil((ev.results.secUntil-t)/6e4))+' min)</b>. ':'')+'Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
   :'<b>En live, jusqu’à 22 h 45</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. Ensuite, tu classeras ton top 5 parmi les 12 annoncées.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>');
  $('#hm-list').innerHTML=tour2?rankList(H.sorder,ev,{cut:ev.results.qual.length,gold:ev.k,key:'hs',goldTxt:'👑 Ton top '+ev.k+' (finalistes)',restTxt:'La suite',mark:mk.size?mk:null})
   :rankList(H.order,ev,{cut:ev.n,gold:ex?ev.k:0,dis:!open,key:'hq',goldTxt:'👑 Ton podium',restTxt:'Qualifiées'});
@@ -1020,7 +1020,7 @@ function renderHomeMiss(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hmr]');if(!b)return;S.hmr=b.dataset.hmr;S.hm=null;$('#hm-res').innerHTML='';$('#hm-list').innerHTML='<p class="mute">Chargement…</p>';loadHomeMiss();});
 $('#hm-save').addEventListener('click',async()=>{
- const H=S.hm;if(!H)return;const ev=H.ev,ex=H.rule==='express',tour2=!ex&&secOpen(ev),b=$('#hm-save');b.disabled=true;
+ const H=S.hm;if(!H)return;const ev=H.ev,ex=H.rule==='express',tour2=!ex&&secOpen(ev,now()),b=$('#hm-save');b.disabled=true;
  try{
   const data=tour2?{second:H.sorder.slice(0,ev.k)}:{qual:H.order.slice(0,ev.n),rank:ex?H.order.slice(0,ev.k):[],bonus:H.p?.bonus||{}};
   const all=$('#hm-all').checked&&!$('#hm-all').closest('label').hidden;

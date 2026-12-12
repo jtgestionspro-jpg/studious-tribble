@@ -132,16 +132,17 @@ export function normResults(ev,r){
  const rank=Array.from({length:ev.k},(_,i)=>{const x=r?.rank?.[i];return typeof x==='string'&&qual.includes(x)?x:'';});
  for(let i=0;i<rank.length;i++)if(rank[i]&&rank.indexOf(rank[i])!==i)rank[i]='';
  const bonus={};for(const [key] of ev.bonusDefs)if(ok(r?.bonus?.[key]))bonus[key]=r.bonus[key];
- return {qual,fin,rank,bonus,secDone:!!r?.secDone};
+ return {qual,fin,rank,bonus,secDone:!!r?.secDone,secUntil:Number(r?.secUntil)||0};
 }
 export const isLocked=(ev,now)=>ev.phase!=='open'||now>=ev.lockAt;
-export const secOpen=ev=>ev.format==='sel'&&ev.second&&ev.phase==='second';
+export const SEC_MIN=30;
+export const secOpen=(ev,now=Date.now())=>ev.format==='sel'&&ev.second&&ev.phase==='second'&&!(ev.results?.secUntil&&now>=ev.results.secUntil);
 export function hasRes(ev){const r=ev.results;return ev.format==='q'?Object.values(r.ans).some(Boolean):r.qual.length>0||r.fin.length>0||r.rank.some(Boolean)||Object.values(r.bonus).some(Boolean);}
 
 /** Valide un pronostic envoyé par un joueur. kind : « pre » (avant la clôture) ou « second » (après l'annonce des qualifiés). */
 export function checkPick(ev,kind,data,old,now){
  if(kind==='second'){
-  if(!secOpen(ev))throw Object.assign(Error('Cette étape n’est pas ouverte.'),{status:409});
+  if(!secOpen(ev,now))throw Object.assign(Error('Le top 5 est fermé (30 min après l’annonce des 12).'),{status:409});
   const r=uniq(data?.second,x=>ev.results.qual.includes(x),ev.k);
   if(r.length!==ev.k)throw bad('Classe '+ev.k+' noms parmi les '+ev.qual+' annoncés.');
   return {...(old||{qual:[],rank:[],bonus:{}}),second:r};

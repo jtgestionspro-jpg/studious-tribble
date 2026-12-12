@@ -1,6 +1,6 @@
 // Règles du serveur, indépendantes du stockage : comptes, ligues, permissions, clôtures, résultats, salon.
 // Le Worker les branche sur D1 (api.mjs) ; l'essai local les branche sur une mémoire (memory.mjs).
-import {MF,CATALOG,LIMITS,BAR,resolve,checkDef,checkCfg,hasRes,checkPick,checkResults,leaderboard,season,isLocked,secOpen} from './game.mjs';
+import {MF,CATALOG,LIMITS,BAR,resolve,checkDef,checkCfg,hasRes,checkPick,checkResults,leaderboard,season,isLocked,secOpen,SEC_MIN} from './game.mjs';
 const RKCACHE=new Map();
 export const fail=(status,message)=>Object.assign(Error(message),{status});
 const clean=(x,max)=>typeof x==='string'?x.normalize('NFKC').replace(/[\x00-\x1f\x7f]/g,'').trim().replace(/\s+/g,' ').slice(0,max):'';
@@ -107,7 +107,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
  async function savePick(m,id,kind,body,now){
   const {ev,row}=await evFor(m,id);
   const old=await store.entry(m.id,ev.id,m.league);
-  if(kind==='second'&&!secOpen(ev))throw fail(409,'Cette étape est fermée.');
+  if(kind==='second'&&!secOpen(ev,now))throw fail(409,'Le top 5 est fermé (30 min après l’annonce des 12).');
   const data=checkPick(ev,kind,body,old,now);
   if(!await store.putEntry(m.id,ev.id,data,now,kind==='second'?{phase:'second'}:{phase:'open',lockAfter:now},m.league))throw fail(409,'L’étape vient de fermer.');
   return {ev,row,data};
@@ -434,6 +434,8 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    if(method==='POST'&&action==='results'){
     const {row,ev,global}=await event(m,body.event),phase=body.phase??row.phase;manage(m,acc,global);
     const results=checkResults(ev,body.results??row.results,phase);
+    // Top 5 : 30 min à partir de l'annonce des 12 (ou réouverture par l'admin).
+    results.secUntil=phase==='second'&&(row.phase!=='second'||body.reopen)?now+SEC_MIN*60e3:(Number(row.results?.secUntil)||0);
     if(Number(body.rev)!==row.rev)throw fail(409,'La régie a changé entre-temps : recharge avant de continuer.');
     if(!await store.putEvent({...row,phase,results,rev:row.rev+1},row.rev))throw fail(409,'La régie a changé entre-temps : recharge avant de continuer.');
     return {status:200,data:{saved:true,rev:row.rev+1}};
