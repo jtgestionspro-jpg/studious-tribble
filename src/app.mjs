@@ -605,9 +605,8 @@ function renderGRule(){
 }
 document.addEventListener('change',async e=>{const s=e.target.closest('[data-grule]');if(!s)return;try{await call('POST','rules',{league:me.public.id,bareme:s.value});S.grule=s.value;if(me.public)me.public.bareme=s.value;renderLobby();say('Ligue générale : '+BAR[s.value].name+'.');}catch(err){say(err.message,true);}});
 function homeMark(t){document.querySelectorAll('#gnav [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));}
-function homeTab(t){const was=S.htab;S.htab=t;if(t==='join')loadDir();if(t==='admin')renderGRule();if(t==='open'&&(was!=='open'||!$('#gboard').innerHTML))loadGBoard();document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=p.dataset.pane!==t);}
+function homeTab(t){const was=S.htab;S.htab=t;store.set('couronnes.htab',t);if(t==='join')loadDir();if(t==='admin')renderGRule();if(t==='open'&&(was!=='open'||!$('#gboard').innerHTML))loadGBoard();document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=p.dataset.pane!==t);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-htab]');if(!b)return;if(S.data){S.htab=b.dataset.htab;homeMark(S.htab);exit();scrollTo(0,0);return;}homeTab(b.dataset.htab);if(b.closest('.tiles')&&$('#home .evhead'))scrollTo({top:$('#home .evhead').getBoundingClientRect().top+scrollY-70,behavior:'smooth'});if(b.dataset.htab==='create')$('#roomName').focus({preventScroll:true});else if(b.dataset.htab==='join')$('#code').focus({preventScroll:true});});
-document.addEventListener('click',e=>{const a=$('#acctbox');if(a?.open&&!a.contains(e.target))a.open=false;});
 /* Pseudo proposé à l'inscription : « Prénom N. », ou une variante au dé 🎲. Modifiable librement. */
 const NICKS=['👑','la Couronne','Star','Diva','le Pronostiqueur','Fan de Miss','du Jury','Écharpe d’or'];let nickTouched=false,nickN=0;
 function autoNick(){if(nickTouched)return;const f=$('#su-first').value.trim(),l=$('#su-last').value.trim();$('#su-nick').value=f?(f+(l?' '+l[0].toLocaleUpperCase('fr')+'.':'')).slice(0,24):'';}
@@ -624,7 +623,7 @@ function renderLobby(){
  const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
  {const n=me.leagues.filter(unread).length,t=$('#t-mine');t.hidden=!me.leagues.length;t.textContent=n?n+' nouveau'+(n>1?'x':''):String(me.leagues.length);t.classList.toggle('new',!!n);}
- if(!S.htab)S.htab=me.leagues.length?'mine':'create';homeTab(S.htab);
+ if(!S.htab)S.htab=store.get('couronnes.htab')||(me.leagues.length?'mine':'create');if(S.htab==='admin'&&!a.owner)S.htab='mine';homeTab(S.htab);
  $('#myleagues').innerHTML=(me.public?'<button type="button" class="mylg gen" data-league="'+esc(me.public.id)+'"><span class="mt"><b>🌍 Ligue générale</b></span><small>Ouverte à tous les joueurs de l’appli'+(BAR[me.public.bareme]?' · 📜 '+esc(ruleTag(me.public.bareme)):'')+'</small><span class="go">Entrer →</span></button>':'')+(me.leagues.length?'<div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+(BAR[l.bareme]?' · 📜 '+esc(ruleTag(l.bareme)):'')+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Entrer · joueurs, pronos, forum →</span></button>';}).join('')+'</div>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>');
  $('#rule-x').innerHTML=ruleX($('[name=rule]:checked')?.value||'potes',{open:true});
 }
@@ -829,6 +828,20 @@ $('#delf').addEventListener('submit',async e=>{
 $('#demo').addEventListener('click',()=>startDemo().catch(err=>say(err.message,true)));
 $('#exit').addEventListener('click',exit);
 $('#chatfab').addEventListener('click',()=>{location.hash='salon';});
+/* Bulle du forum déplaçable au doigt : elle se range sur le bord le plus proche et garde sa place. */
+function dragFab(b){
+ const FK='couronnes.fab',place=()=>{let v;try{v=JSON.parse(store.get(FK)||'null');}catch{v=null;}if(!v)return;const h=innerHeight,w=innerWidth,sz=b.offsetHeight||52;
+  b.style.top=Math.min(Math.max(10,v.y*h),h-sz-70)+'px';b.style.bottom='auto';if(v.side==='l'){b.style.left='10px';b.style.right='auto';}else{b.style.right='10px';b.style.left='auto';}};
+ let st=null,moved=false;
+ b.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,r:b.getBoundingClientRect()};moved=false;b.setPointerCapture(e.pointerId);});
+ b.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!moved&&Math.hypot(dx,dy)<8)return;moved=true;b.classList.add('drag');
+  b.style.left=Math.min(Math.max(0,st.r.left+dx),innerWidth-st.r.width)+'px';b.style.top=Math.min(Math.max(0,st.r.top+dy),innerHeight-st.r.height)+'px';b.style.right='auto';b.style.bottom='auto';});
+ const end=()=>{if(!st)return;st=null;b.classList.remove('drag');if(!moved)return;const r=b.getBoundingClientRect();store.set(FK,JSON.stringify({side:r.left+r.width/2<innerWidth/2?'l':'r',y:r.top/innerHeight}));document.querySelectorAll('.chatfab').forEach(x=>x.dispatchEvent(new Event('fabplace')));};
+ b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
+ b.addEventListener('click',e=>{if(moved){e.stopImmediatePropagation();e.preventDefault();moved=false;}},true);
+ b.addEventListener('fabplace',place);addEventListener('resize',place);place();
+}
+document.querySelectorAll('.chatfab').forEach(dragFab);
 $('#chclose').addEventListener('click',()=>{if(S.fromHome){S.fromHome=false;exit();return;}location.hash=S.back||'jouer';});
 $('#homefab').addEventListener('click',()=>{if(!me?.public)return;S.fromHome=true;enter(me.public.id,'salon');});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-inv]');if(!b)return;const x=invite();if(!x)return;
@@ -861,12 +874,16 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-demo]'))startDe
 const ref=location.hash.match(/^#join=([A-Za-z0-9-]{12,18})$/)?.[1];
 if(ref)history.replaceState(null,'',location.pathname);
 (async()=>{
+ if(session)document.body.classList.add('boot');
+ try{await boot();}finally{document.body.classList.remove('boot');}
+})();
+async function boot(){
  if(!session){if(ref){S.pendingCode=ref.toUpperCase();say('Tu as reçu une invitation. Crée ton compte (ou connecte-toi) pour rejoindre la ligue.',false,true);}renderLobby();return;}
  await loadMe();if(!me)return;
  if(ref){$('#code').value=ref.toUpperCase();await joinLeague();return;}
  // Après un rechargement sur un onglet de la ligue, on y retourne directement.
- const last=store.get(LAST);if(last&&views.includes(location.hash.slice(1))&&(me.leagues.some(l=>l.id===last)||(me.publics||[]).some(p=>p.id===last)))enter(last);
-})();
+ const last=store.get(LAST);if(last&&views.includes(location.hash.slice(1))&&(me.leagues.some(l=>l.id===last)||(me.publics||[]).some(p=>p.id===last)))await enter(last);
+}
 setInterval(()=>{if(S.data&&S.cur==='jouer'){const ev=E();if(ev&&ev.phase==='open'&&ev.lockAt-now()<36e5){cd();renderChrono();}}},1000);
 setInterval(()=>{if(!S.data)return;cd();if(S.cur==='jouer'&&!S.dirty)renderPlay();},30000);
 // Rafraîchissement : toutes les 15-23 s dans une ligue entre amis, toutes les 30-45 s dans la ligue générale (des dizaines de milliers de joueurs).
@@ -907,3 +924,5 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-chat]');if
 
 setInterval(()=>{if(me&&!S.data&&!S.demo&&!document.hidden&&!$('#lobby').hidden)loadMe().catch(()=>{});},20000);
 setInterval(async()=>{if(!me||!S.data||S.demo||document.hidden)return;try{const m=await call('GET','me');if(!S.data)return;me=m;renderUnread();if(S.cur==='salon')renderChat();}catch{}},20000);
+// Toucher le fond grisé ferme la bulle du forum.
+document.addEventListener('click',e=>{if(e.target===document.body&&!$('#v-salon').hidden)$('#chclose')?.click();});

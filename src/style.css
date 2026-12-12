@@ -706,3 +706,16 @@ html,body{max-width:100%;overflow-x:hidden}
 .minib li.me{background:rgba(224,69,123,.12);font-weight:700}.minib li.gap{background:none;justify-content:center;padding:0}
 .mrk{flex:none;width:28px;text-align:center;font-weight:800}.mnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mpt{flex:none;font-size:13px;font-weight:700}
 .mbl{font-weight:700;display:inline-block;margin-top:2px}
+/* V18 : Mon compte dans la barre du bas ; pas d'écran de connexion qui clignote au rechargement */
+body.boot #landing,body.boot #auth,body.boot .intro{display:none!important}
+body.boot #lobby::before{content:'Chargement…';display:block;text-align:center;padding:40vh 0 0;font-weight:700;opacity:.6}
+.acctflat .acctin{position:static!important;width:auto!important;max-height:none!important;box-shadow:none!important;padding:0!important;background:none!important}
+#gnav{gap:0}#gnav button{min-width:0;flex:1 1 0;padding-left:0;padding-right:0}#gnav button b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* V18 : bulle du forum déplaçable, forum ouvert en bulle sur mobile */
+.chatfab{touch-action:none;user-select:none;-webkit-user-select:none;transition:left .2s,right .2s,transform .15s}
+.chatfab.drag{transition:none;transform:scale(1.12);box-shadow:0 12px 28px rgba(0,0,0,.35)}
+@media (max-width:699px){
+ #v-salon:not([hidden]){inset:auto 8px calc(8px + env(safe-area-inset-bottom)) 8px;height:min(80dvh,680px);border-radius:24px;box-shadow:0 -10px 50px rgba(0,0,0,.35);animation:bubbleup .22s ease-out}
+ body:has(#v-salon:not([hidden]))::after{content:'';position:fixed;inset:0;background:rgba(10,20,60,.45);z-index:69}
+}
+@keyframes bubbleup{from{transform:translateY(30px) scale(.96);opacity:0}to{transform:none;opacity:1}}

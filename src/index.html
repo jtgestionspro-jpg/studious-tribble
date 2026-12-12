@@ -111,8 +111,8 @@
       </div>
       <div class="hpane" data-pane="rules" hidden><h3 class="dh">📜 Les règles du jeu</h3><p class="mute">2 règles au choix. Chaque ligue choisit la sienne à la création.</p><div id="hrules"></div></div>
       <button type="button" class="btn ghost" data-shareapp>📣 Inviter des amis sur l’appli</button>
-      <details class="acct acctpill" id="acctbox">
-        <summary>👤 Mon compte</summary>
+      <div class="hpane" data-pane="account" hidden><h3 class="dh">👤 Mon compte</h3><div class="acct acctflat" id="acctbox">
+
         <div class="acctin">
         <form id="acctf">
           <p class="note" id="acct-mail"></p>
@@ -126,7 +126,7 @@
           <button class="btn ghost sm danger" type="submit">Supprimer définitivement</button>
         </form>
         </div>
-      </details>
+      </div></div>
     </div>
   </div>
   <button type="button" class="chatfab homefab" id="homefab" hidden aria-label="Ouvrir le forum général">💬 Forum</button>
@@ -371,6 +371,7 @@
         <button type="button" role="tab" data-htab="join"><i>🔑</i><b>Rejoindre</b></button>
         <button type="button" role="tab" data-htab="open"><i>🌍</i><b>Général</b></button>
         <button type="button" role="tab" data-htab="rules"><i>📜</i><b>Règles</b></button>
+        <button type="button" role="tab" data-htab="account"><i>👤</i><b>Compte</b></button>
         <button type="button" role="tab" data-htab="admin" id="t-admin" hidden><i>👑</i><b>Admin</b></button>
       </nav>
 </body>
