@@ -86,7 +86,7 @@ function renderHead(){
   return;}
  const pub=!!S.data.league.public;
  $('#lmode').textContent=S.demo?'ESSAI LOCAL · RÉSULTATS FICTIFS':(pub?'🌍 OUVERT À TOUS · ':'LIGUE SUR INVITATION · ')+S.data.players+' joueur'+(S.data.players>1?'s':'');
- $('#lname').textContent=pub?'Miss France 2027 · Classement général'+((me?.publics||[]).find(p=>p.id===S.lid)?' · Règle '+me.publics.find(p=>p.id===S.lid).rule:''):S.data.league.name;
+ $('#lname').textContent=pub?'🌍 '+S.data.league.name+(BAR[S.data.league.bareme]?' · '+BAR[S.data.league.bareme].name:''):S.data.league.name;
  $('#pubsw').hidden=true;if(false)$('#pubsw').innerHTML='<span>Changer de règle :</span>'+me.publics.map(p=>'<button type="button" data-pubid="'+esc(p.id)+'" aria-pressed="'+(p.id===S.lid)+'">Règle '+p.rule+'</button>').join('');
  $('#lrule').hidden=true;$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
  $('#share').hidden=!!S.demo||pub;$('#copy').hidden=true;$('#chatfab').hidden=S.cur==='salon'||S.cur==='admin';
@@ -544,25 +544,40 @@ function authTab(t){for(const k of ['signup','login']){$('#'+k).hidden=k!==t;$('
 function setSession(t){session=t;store.set(KEY,t||null);}
 /* Onglet Général de l'accueil : le classement de tous les pseudos, filtré par règle, ou par une de mes ligues. */
 function renderGFilt(){
- if(!me)return;const pubs=me.publics||[];if(!S.gsel||![...pubs,...me.leagues].some(x=>x.id===S.gsel))S.gsel=pubs[0]?.id||me.leagues[0]?.id||'';
- $('#gfilt').innerHTML=pubs.map(p=>'<button type="button" role="tab" data-gsel="'+esc(p.id)+'" aria-selected="'+(p.id===S.gsel)+'">🌍 Règle '+p.rule+'</button>').join('')+me.leagues.map(l=>'<button type="button" role="tab" data-gsel="'+esc(l.id)+'" aria-selected="'+(l.id===S.gsel)+'">🏆 '+esc(l.name)+'</button>').join('');
+ if(!me)return;const pubs=me.public?[{id:me.public.id}]:[];if(!S.gsel||![...pubs,...me.leagues].some(x=>x.id===S.gsel))S.gsel=pubs[0]?.id||me.leagues[0]?.id||'';
+ $('#gfilt').innerHTML=pubs.map(p=>'<button type="button" role="tab" data-gsel="'+esc(p.id)+'" aria-selected="'+(p.id===S.gsel)+'">🌍 Ligue générale</button>').join('')+me.leagues.map(l=>'<button type="button" role="tab" data-gsel="'+esc(l.id)+'" aria-selected="'+(l.id===S.gsel)+'">🏆 '+esc(l.name)+'</button>').join('');
 }
 async function loadGBoard(){
  if(!me||S.htab!=='open')return;renderGFilt();const id=S.gsel;if(!id)return;const job=++S.gjob;
- const pub=(me.publics||[]).find(p=>p.id===id);
- $('#genter').textContent=pub?'Jouer avec la Règle '+pub.rule+' →':'Entrer dans la ligue →';
+ const pub=me.public?.id===id;
  try{const d=await call('GET','state',{league:id});if(job!==S.gjob)return;
   const r=d.events.find(x=>x.global)||d.events[0],rows0=(r&&d.boards[r.id])||[],rows=pub?rows0.filter(x=>x.ready):rows0;
   const res=rows.some(x=>x.pts>0);
-  $('#gsub').textContent=pub?(rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono · Règle '+pub.rule+' · '+BAR[pub.bareme||pub.rule]?.name:'Personne n’a encore joué avec cette règle. Sois le premier !'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue';
+  const rl=BAR[d.league?.bareme]?.name;$('#gsub').textContent=pub?(rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono dans la ligue générale'+(rl?' · règle '+rl:''):'Personne n’a encore de prono dans la ligue générale.'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue'+(rl?' · règle '+rl:'');
   $('#gboard').classList.toggle('nores',!res);
   $('#gboard').innerHTML=rows.map((x,i)=>'<li class="row'+(x.id===d.me?.id?' me':'')+'"><div class="top"><span class="rk">'+(res?x.rank:i+1)+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===d.me?.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+(x.ready?'✓ Prono validé':'⏳ Pas encore de prono')+'</div></div><span class="pts">'+(x.pts||0)+'<small>pts</small></span></div></li>').join('');
  }catch(e){if(job===S.gjob)$('#gsub').textContent=e.message;}
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-gsel]');if(!g)return;S.gsel=g.dataset.gsel;renderGFilt();loadGBoard();});
-$('#genter').addEventListener('click',()=>{if(S.gsel)enter(S.gsel,'jouer');});
+/* Onglet Rejoindre : l'annuaire des ligues (générale, ouvertes, privées). */
+async function loadDir(){
+ if(!me)return;try{const d=await call('GET','leagues');const R=k=>{const i=Object.keys(BAR).indexOf(k);return i<0?'':'Règle '+(i+1)+' · '+BAR[k].name;};
+  const card=(l,ic,tag,btn)=>'<div class="dl"><div><b>'+ic+' '+esc(l.name)+'</b><small>'+tag+' · '+l.players+' joueur'+(l.players>1?'s':'')+' · '+esc(R(l.rule))+'</small></div>'+btn+'</div>';
+  const g=d.general;
+  $('#dir').innerHTML=card(g,'🌍','Ouverte à tous',g.mine?'<button type="button" class="btn ghost sm" data-league="'+esc(g.id)+'">Entrer</button>':'<button type="button" class="btn sm" data-league="'+esc(g.id)+'">Rejoindre</button>')
+   +d.leagues.filter(l=>l.open).map(l=>card(l,'🔓','Ouverte',l.mine?'<button type="button" class="btn ghost sm" data-league="'+esc(l.id)+'">Entrer</button>':'<button type="button" class="btn sm" data-joincode="'+esc(l.code)+'">Rejoindre</button>')).join('')
+   +d.leagues.filter(l=>!l.open).map(l=>card(l,'🔒','Privée',l.mine?'<button type="button" class="btn ghost sm" data-league="'+esc(l.id)+'">Entrer</button>':'<span class="mute dlock">Code requis</span>')).join('');
+ }catch(e){$('#dir').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-joincode]');if(!b)return;b.disabled=true;try{const x=await call('POST','join',{code:b.dataset.joincode});await loadMe();await enter(x.league);}catch(err){say(err.message,true);b.disabled=false;}});
+/* Règle de la ligue générale : choisie par l'admin de l'appli, jusqu'au début de Miss France. */
+function renderGRule(){
+ if(!me?.account.owner||!me.public)return;const cur=me.public.bareme;
+ $('#grule').innerHTML='<b>🌍 Règle de la ligue générale</b><select data-grule>'+Object.entries(BAR).map(([k,b],i)=>'<option value="'+k+'"'+(k===(S.grule||cur)?' selected':'')+'>Règle '+(i+1)+' · '+esc(b.name)+'</option>').join('')+'</select>';
+}
+document.addEventListener('change',async e=>{const s=e.target.closest('[data-grule]');if(!s)return;try{await call('POST','rules',{league:me.public.id,bareme:s.value});S.grule=s.value;say('Ligue générale : '+BAR[s.value].name+'.');}catch(err){say(err.message,true);}});
 function homeMark(t){document.querySelectorAll('#gnav [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));}
-function homeTab(t){const was=S.htab;S.htab=t;if(t==='open'&&(was!=='open'||!$('#gboard').innerHTML))loadGBoard();document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=p.dataset.pane!==t);}
+function homeTab(t){const was=S.htab;S.htab=t;if(t==='join')loadDir();if(t==='admin')renderGRule();if(t==='open'&&(was!=='open'||!$('#gboard').innerHTML))loadGBoard();document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=p.dataset.pane!==t);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-htab]');if(!b)return;if(S.data){S.htab=b.dataset.htab;homeMark(S.htab);exit();scrollTo(0,0);return;}homeTab(b.dataset.htab);if(b.closest('.tiles')&&$('#home .evhead'))scrollTo({top:$('#home .evhead').getBoundingClientRect().top+scrollY-70,behavior:'smooth'});if(b.dataset.htab==='create')$('#roomName').focus({preventScroll:true});else if(b.dataset.htab==='join')$('#code').focus({preventScroll:true});});
 document.addEventListener('click',e=>{const a=$('#acctbox');if(a?.open&&!a.contains(e.target))a.open=false;});
 /* Pseudo proposé à l'inscription : « Prénom N. », ou une variante au dé 🎲. Modifiable librement. */
@@ -582,7 +597,7 @@ function renderLobby(){
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
  {const n=me.leagues.filter(unread).length,t=$('#t-mine');t.hidden=!me.leagues.length;t.textContent=n?n+' nouveau'+(n>1?'x':''):String(me.leagues.length);t.classList.toggle('new',!!n);}
  if(!S.htab)S.htab=me.leagues.length?'mine':'create';homeTab(S.htab);
- $('#myleagues').innerHTML=me.leagues.length?'<div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Entrer · joueurs, pronos, forum →</span></button>';}).join('')+'</div>':'<p class="mute">Tu n’as pas encore de ligue. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>';
+ $('#myleagues').innerHTML=(me.public?'<button type="button" class="mylg gen" data-league="'+esc(me.public.id)+'"><span class="mt"><b>🌍 Ligue générale</b></span><small>Ouverte à tous les joueurs de l’appli</small><span class="go">Entrer →</span></button>':'')+(me.leagues.length?'<div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Entrer · joueurs, pronos, forum →</span></button>';}).join('')+'</div>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>');
  $('#rule-desc').textContent=BAR[$('[name=rule]:checked')?.value||'potes'].desc;
 }
 async function loadMe(){
@@ -767,7 +782,7 @@ $('#login').addEventListener('submit',async e=>{
 });
 $('#enter').addEventListener('submit',async e=>{
  e.preventDefault();
- try{const x=await call('POST','create',{name:$('#roomName').value.trim(),bareme:$('[name=rule]:checked')?.value||'potes'});$('#roomName').value='';await loadMe();await enter(x.league);}catch(err){say(err.message,true);}
+ try{const x=await call('POST','create',{name:$('#roomName').value.trim(),bareme:$('[name=rule]:checked')?.value||'potes',open:$('[name=vis]:checked')?.value==='open'});$('#roomName').value='';await loadMe();await enter(x.league);}catch(err){say(err.message,true);}
 });
 $('#joinf').addEventListener('submit',e=>{e.preventDefault();joinLeague();});
 $('#acctf').addEventListener('submit',async e=>{

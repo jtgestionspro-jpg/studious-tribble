@@ -103,7 +103,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   const own=pub?[]:own0;
   const ownRefs=new Set(own.map(r=>r.ref).filter(Boolean));
   // Les événements officiels se jouent avec la règle choisie par la ligue.
-  const lb=pub?PUBRULE[m.league]:Object.hasOwn(BAR,league?.bareme)?league.bareme:null;
+  const lb=pub?(m.league===GLOBAL&&Object.hasOwn(BAR,league?.bareme)?league.bareme:PUBRULE[m.league]):Object.hasOwn(BAR,league?.bareme)?league.bareme:null;
   const rows=[...glob.filter(r=>!(r.ref&&ownRefs.has(r.ref))&&(r.phase!=='done'||r.lockAt>now-KEEP_DONE)).map(r=>lb?{...r,bareme:lb}:r),...own];
   const evs=rows.map(resolve).filter(Boolean).sort((a,b)=>a.lockAt-b.lockAt);
   const E=new Map(entries.map(e=>[e.member+'|'+e.event,e.data]));
@@ -114,7 +114,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    if(v.member===m.id)mine[ev.id]=v.data;}
   // Compétition publique : on n'envoie que le haut du classement, plus sa propre ligne.
   const cut=rows=>pub?rows.filter((r,i)=>i<PUBLIC_TOP||r.id===m.id):rows;
-  return {now,league:pub?{id:m.league,name:PUBLIC_NAME,invite:null,public:true,bareme:PUBRULE[m.league]}:{id:league.id,name:league.name,invite:league.invite,bareme:lb||'potes'},me:{id:m.id,nick:m.nick,role:m.role,owner:isOwner(acc)},players:members.length,
+  return {now,league:pub?{id:m.league,name:m.league===GLOBAL?'Ligue générale':PUBLIC_NAME,invite:null,public:true,bareme:lb}:{id:league.id,name:league.name,invite:league.invite,bareme:lb||'potes'},me:{id:m.id,nick:m.nick,role:m.role,owner:isOwner(acc)},players:members.length,
    events:rows.filter(r=>evs.some(e=>e.id===r.id)).map(r=>({id:r.id,ref:r.ref||null,def:r.def,bareme:r.bareme,lockAt:r.lockAt,phase:r.phase,results:r.results,rev:r.rev,pos:r.pos,global:r.league===GLOBAL})),
    mine:Object.fromEntries(evs.map(ev=>[ev.id,E.get(m.id+'|'+ev.id)||null])),
    // Les pronos des autres restent secrets jusqu'à la clôture de l'événement.
@@ -156,7 +156,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     const leagues=[...names].filter(([,l])=>l).map(([id,l])=>({id,name:l.name,rule:l.bareme,players:rows.filter(r=>(r.ids||[]).includes(id)).length}));
     return {status:200,data:{now,leagues,users:rows.map(r=>{const own=(r.ids||[]).filter(id=>!isPub(id)&&names.get(id));return {email:r.email,first:r.first,last:r.last,nick:r.nick||'',optin:!!r.optin,created:Number(r.created),leagues:own.length,leagueNames:own.map(id=>names.get(id).name),pub:(r.ids||[]).some(isPub)};}).sort((a,b)=>b.created-a.created)}};
    }
-   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,nick:acc.nick||'',optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>!isPub(l.id)).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id;return {...l,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:PUBLIC_NAME},publics:PUBLICS.map(([id,b],i)=>({id,rule:i+1,bareme:b,name:BAR[b].name})),custom:!!opts.customEvents||isOwner(acc)}};
+   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,nick:acc.nick||'',optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>!isPub(l.id)).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id;return {...l,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:'Ligue générale',bareme:await (async()=>{const g=await store.league(GLOBAL);return Object.hasOwn(BAR,g?.bareme)?g.bareme:PUBRULE[GLOBAL];})()},publics:PUBLICS.map(([id,b],i)=>({id,rule:i+1,bareme:b,name:BAR[b].name})),custom:!!opts.customEvents||isOwner(acc)}};
    if(method==='POST'&&action==='account'){
     const first=body.first===undefined?acc.first:clean(body.first,40),last=body.last===undefined?acc.last:clean(body.last,40);
     const nick=body.nick===undefined?acc.nick||null:clean(body.nick,24)||null;
@@ -178,8 +178,15 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     // Les événements du catalogue (Miss France en tête) apparaissent d'office : la ligue démarre sans événement à elle.
     await globals(now);
     const bareme=Object.hasOwn(BAR,body.bareme)?body.bareme:'potes';
-    await store.createLeague({id:league,invite:hex(6).toUpperCase(),name,created:now,bareme},await join(acc,league,'admin'),[]);
+    await store.createLeague({id:league,invite:hex(6).toUpperCase(),name,created:now,bareme,open:body.open===true},await join(acc,league,'admin'),[]);
     return {status:201,data:{league}};
+   }
+   // Annuaire des ligues : la ligue générale, les ligues ouvertes (rejoignables) et les privées (sur code).
+   if(method==='GET'&&action==='leagues'){
+    const all=await store.allLeagues(),mine=new Set((await store.leaguesOf(acc.id)).map(l=>l.id)),g=all.find(l=>l.id===GLOBAL);
+    const gl=await store.league(GLOBAL);
+    const list=all.filter(l=>!isPub(l.id)).slice(0,500).map(l=>({id:l.id,name:l.name,open:!!Number(l.open),players:Number(l.players)||0,rule:Object.hasOwn(BAR,l.bareme)?l.bareme:'potes',mine:mine.has(l.id),code:Number(l.open)?l.invite:null}));
+    return {status:200,data:{general:{id:GLOBAL,name:'Ligue générale',players:Number(g?.players)||(await store.members(GLOBAL)).length,rule:Object.hasOwn(BAR,gl?.bareme)?gl.bareme:PUBRULE[GLOBAL],mine:mine.has(GLOBAL)},leagues:list}};
    }
    if(method==='POST'&&action==='join'){
     const code=typeof body.code==='string'?body.code.replace(/[\s-]/g,'').toUpperCase():'';
@@ -204,7 +211,8 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    if(method==='GET'&&action==='state')return {status:200,data:await state(m,now,acc)};
    // Règle de la ligue : l'organisateur la change tant qu'aucun événement officiel n'a commencé.
    if(method==='POST'&&action==='rules'){
-    admin(m);if(isPub(m.league)||!Object.hasOwn(BAR,body.bareme))throw fail(400,'Règle inconnue.');
+    if(m.league===GLOBAL){if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');await store.ensureLeague?.({id:GLOBAL,invite:'CATALOGUE',name:'Ligue générale',created:0,bareme:'potes'});}else admin(m);
+    if((isPub(m.league)&&m.league!==GLOBAL)||!Object.hasOwn(BAR,body.bareme))throw fail(400,'Règle inconnue.');
     if((await globals(now)).some(r=>r.phase!=='done'&&(r.phase!=='open'||r.lockAt<=now)))throw fail(409,'La soirée a commencé : la règle ne change plus.');
     await store.setBareme(m.league,body.bareme);return {status:200,data:{saved:true}};
    }

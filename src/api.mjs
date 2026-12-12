@@ -24,10 +24,11 @@ export function sqlStore(db){
   league:id=>one('SELECT id,invite,name,created,bareme FROM leagues WHERE id=?',id),
   ensureLeague:async l=>{await run('INSERT OR IGNORE INTO leagues(id,invite,name,created,close12,close5,bareme) VALUES(?,?,?,?,0,0,?)',l.id,l.invite,l.name,l.created,l.bareme??null);},
   setBareme:async(id,b)=>{await run('UPDATE leagues SET bareme=? WHERE id=?',b,id);},
+  allLeagues:()=>all('SELECT l.id,l.name,l.invite,l.bareme,l.open,l.created,(SELECT COUNT(*) FROM members m WHERE m.league=l.id) AS players FROM leagues l ORDER BY l.created DESC LIMIT 1000'),
   leagueByInvite:code=>one('SELECT id,invite,name FROM leagues WHERE invite=?',code),
   async createLeague(l,a,events){
    await db.batch([
-    st('INSERT INTO leagues(id,invite,name,created,close12,close5,bareme) VALUES(?,?,?,?,0,0,?)',l.id,l.invite,l.name,l.created,l.bareme??null),
+    st('INSERT INTO leagues(id,invite,name,created,close12,close5,bareme,open) VALUES(?,?,?,?,0,0,?,?)',l.id,l.invite,l.name,l.created,l.bareme??null,l.open?1:0),
     st('INSERT INTO members(id,league,account,tokenhash,nick,nickkey,role,created) VALUES(?,?,?,?,?,?,?,?)',a.id,a.league,a.account,a.tokenhash,a.nick,a.nickkey,a.role,a.created),
     ...events.map(e=>st('INSERT INTO league_events(id,league,ref,def,bareme,lock_at,phase,results,rev,pos,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)',e.id,e.league,e.ref,e.def?JSON.stringify(e.def):null,e.bareme,e.lockAt,e.phase,JSON.stringify(e.results),e.rev,e.pos,e.created))]);
   },
@@ -93,7 +94,7 @@ async function owner(req,env,u,store){
  return new Response('\ufeff'+csv(rows),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="comptes-qui-l-emporte.csv"','cache-control':'no-store'}});
 }
 const ROUTES={'GET /api/health':'health','GET /api/state':'state','GET /api/chat':'chat','POST /api/signup':'signup','POST /api/login':'login','POST /api/logout':'logout',
- 'GET /api/me':'me','GET /api/users':'users','POST /api/account':'account','DELETE /api/account':'account','POST /api/claim':'claim','POST /api/create':'create','POST /api/join':'join','POST /api/pick':'pick','POST /api/rules':'rules','POST /api/vote':'vote',
+ 'GET /api/me':'me','GET /api/users':'users','GET /api/leagues':'leagues','POST /api/account':'account','DELETE /api/account':'account','POST /api/claim':'claim','POST /api/create':'create','POST /api/join':'join','POST /api/pick':'pick','POST /api/rules':'rules','POST /api/vote':'vote',
  'POST /api/event':'event','DELETE /api/event':'event','POST /api/results':'results','POST /api/post':'post','DELETE /api/post':'post'};
 /** storeFor(env) choisit le stockage : D1 sur Cloudflare (par défaut), Netlify Blobs sur Netlify. */
 export function createAPI(clock=()=>Date.now(),storeFor=env=>env.DB?sqlStore(env.DB):null){

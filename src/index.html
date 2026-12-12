@@ -66,6 +66,7 @@
       <section class="adminhome hpane" data-pane="admin" id="settings" hidden>
         <div class="ah"><i>👑</i><div><b>Administrateur</b><small>Toi seul vois ce menu, avec ton e-mail.</small></div></div>
         <button type="button" class="big admin slim" data-public="admin" id="ownercard"><i>👑</i><small>Toi seul vois cette carte</small><b>Résultats officiels</b><span>Les 12, les 5, le classement et l’heure de clôture : une saisie pour toutes les ligues.</span><em>Saisir les résultats →</em></button>
+        <div class="grule" id="grule"></div>
         <details class="acct" open><summary>📊 Stats : inscrits, ligues, export</summary>
       <section class="ownerbox" id="ownerbox">
         <h3 class="dh">👥 Les inscrits</h3>
@@ -87,6 +88,10 @@
           <label class="rule"><input type="radio" name="rule" value="escalier"><span><b>Règle 3 · Escalier et 2e chance</b><small>Le barème expert, avec paris bonus</small></span></label>
           <p class="mute" id="rule-desc"></p>
         </fieldset>
+        <fieldset class="rules vis"><legend>Qui peut la rejoindre ?</legend>
+          <label class="rule"><input type="radio" name="vis" value="private" checked><span><b>🔒 Privée</b><small>Sur invitation, avec le code</small></span></label>
+          <label class="rule"><input type="radio" name="vis" value="open"><span><b>🔓 Ouverte</b><small>Tout le monde peut la rejoindre</small></span></label>
+        </fieldset>
         <button class="btn big3" type="submit">Créer ma ligue</button>
       </form>
       </div>
@@ -95,13 +100,14 @@
         <label>Code d’invitation<input id="code" required maxlength="18" placeholder="Code à 12 caractères" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <button class="btn alt" id="join" type="submit">Rejoindre la ligue</button>
       </form>
+      <h3 class="dh" style="margin-top:14px">Toutes les ligues</h3>
+      <div class="dir" id="dir"><p class="mute">Chargement…</p></div>
       </div>
       <div class="hpane" data-pane="open" hidden>
-      <h3 class="dh">🌍 Miss France 2027 · Classement général</h3>
+      <h3 class="dh">🏅 Miss France 2027 · Les points</h3>
       <div class="gfilt" id="gfilt" role="tablist" aria-label="Filtrer le classement"></div>
       <p class="mute" id="gsub"></p>
       <ol class="lb gboard" id="gboard"></ol>
-      <button type="button" class="btn big3" id="genter">Jouer dans ce classement →</button>
       <div class="pubr pubr2" id="pubr" hidden></div>
       </div>
       <div class="hpane" data-pane="rules" hidden><h3 class="dh">📜 Les règles du jeu</h3><p class="mute">Chaque ligue choisit sa règle à la création. Le classement général existe pour chacune.</p><div id="hrules"></div></div>

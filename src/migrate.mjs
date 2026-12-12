@@ -18,7 +18,7 @@ export async function kvToSql(kv,db){
  const docs=[];for(const k of keys){const d=(await kv.get(k))?.data;if(d?.league)docs.push(d);}
  for(const d of docs){
   const l=d.league,id=k2id(l,d);
-  const list=[st('INSERT OR IGNORE INTO leagues(id,invite,name,created,close12,close5,bareme) VALUES(?,?,?,?,0,0,?)',id,l.invite||(id==='__global__'?'CATALOGUE':id),l.name||'',l.created||0,l.bareme??null)];
+  const list=[st('INSERT OR IGNORE INTO leagues(id,invite,name,created,close12,close5,bareme,open) VALUES(?,?,?,?,0,0,?,?)',id,l.invite||(id==='__global__'?'CATALOGUE':id),l.name||'',l.created||0,l.bareme??null,l.open?1:0)];
   for(const m of d.members)if(!m.account||accounts.has(m.account))list.push(st('INSERT OR IGNORE INTO members(id,league,account,tokenhash,nick,nickkey,role,created) VALUES(?,?,?,?,?,?,?,?)',m.id,id,m.account??null,m.tokenhash||'acct:'+m.id,m.nick,m.nickkey,m.role,m.created));
   for(const e of d.events)list.push(st('INSERT OR IGNORE INTO league_events(id,league,ref,def,bareme,lock_at,phase,results,rev,pos,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)',e.id,id,e.ref??null,e.def?J(e.def):null,e.bareme||'potes',e.lockAt,e.phase,J(e.results||{}),e.rev||0,e.pos||0,e.created||0));
   await db.batch(list);n.leagues++;n.members+=d.members.length;n.events+=d.events.length;
