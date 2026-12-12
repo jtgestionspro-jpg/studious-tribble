@@ -1007,6 +1007,7 @@ async function loadHomeMiss(){
 function renderHomeMiss(){
  const H=S.hm;if(!H)return;const ev=H.ev,t=H.now+Date.now()-H.base,ex=H.rule==='express',tour2=!ex&&secOpen(ev),open=tour2||!isLocked(ev,t);
  const mk=new Set(H.p?.qual||[]),o=sameRule(H.rule,H.lid);
+ {const rx=$('#hm-rx');if(rx.dataset.k!==H.rule){rx.dataset.k=H.rule;rx.innerHTML=ruleX(H.rule,{mini:true});}}
  $('#hm-sub').innerHTML=(ex?'<b>Avant 22 h</b> : donne ton top 12 dans l’ordre, du 1er au 12e. Tes <b>'+ev.k+' premières</b> sont ton podium (Miss France, puis ses dauphines). À 22 h, c’est figé.'
   :tour2?'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
   :'<b>En live, jusqu’à 22 h 45</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. Ensuite, tu classeras ton top 5 parmi les 12 annoncées.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>');
