@@ -121,6 +121,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   for(const l of await store.leaguesOf(acc.id)){
    const m=await store.memberOf(acc.id,l.id);if(!m)continue;
    let ev,row;try{({ev,row}=await evFor(m,rec.ev));}catch{continue;}
+   if(rec.rule&&ev.bareme!==rec.rule)continue;
    const name=l.id===GLOBAL?'Ligue générale':isPub(l.id)?PUBLIC_NAME:l.name;
    const cur=await store.entry(m.id,ev.id,m.league);let next=cur?{...cur}:null,st='ok';
    for(const kind of only?[only]:['pre','second']){
@@ -269,7 +270,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
     const fix=method==='POST'&&body.fix===true,players=[];
     for(const k of (await store.metaKeys('allpick:')).slice(0,5000)){
-     const rec=await store.getMeta(k);if(!rec?.email)continue;const a=await store.accountByEmail(rec.email);if(!a||'allpick:'+a.id!==k)continue;
+     const rec=await store.getMeta(k);if(!rec?.email)continue;const a=await store.accountByEmail(rec.email);if(!a||!(k==='allpick:'+a.id||k.startsWith('allpick:'+a.id+':')))continue;
      const r=await syncAll(a,rec,now,fix?'fix':'check');
      players.push({name:a.first+' '+a.last,nick:a.nick||'',email:a.email,leagues:r});
     }
@@ -311,7 +312,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     const leagues=[...names].filter(([,l])=>l).map(([id,l])=>({id,name:l.name,rule:l.bareme,players:rows.filter(r=>(r.ids||[]).includes(id)).length}));
     return {status:200,data:{now,leagues,users:rows.map(r=>{const own=(r.ids||[]).filter(id=>!isPub(id)&&names.get(id));return {email:r.email,first:r.first,last:r.last,nick:r.nick||'',optin:!!r.optin,created:Number(r.created),leagues:own.length,leagueNames:own.map(id=>names.get(id).name),pub:(r.ids||[]).some(isPub)};}).sort((a,b)=>b.created-a.created)}};
    }
-   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,nick:acc.nick||'',optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>!isPub(l.id)).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id,ms=await store.members(l.id),au=ms.find(x=>x.role==='admin');return {...l,author:au?.nick||'',players:ms.length,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:'Ligue générale',lockAt:Number((await store.event(GLOBAL,MF_GLOBAL.id))?.lockAt)||MF.lockAt,bareme:await (async()=>{const g=await store.league(GLOBAL);return Object.hasOwn(BAR,g?.bareme)?g.bareme:PUBRULE[GLOBAL];})()},publics:PUBLICS.filter(([,b])=>b!=='escalier'&&BAR[b]).map(([id,b],i)=>({id,rule:i+1,bareme:id===GLOBAL?'potes':b,name:BAR[b].name})),pubs:(await store.leaguesOf(acc.id)).filter(l=>isPub(l.id)).map(l=>l.id),custom:!!opts.customEvents||isOwner(acc)}};
+   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,nick:acc.nick||'',optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>!isPub(l.id)).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id,ms=await store.members(l.id),au=ms.find(x=>x.role==='admin'),lg=await store.league(l.id);return {...l,bareme:Object.hasOwn(BAR,lg?.bareme)?lg.bareme:'potes',author:au?.nick||'',players:ms.length,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:'Ligue générale',lockAt:Number((await store.event(GLOBAL,MF_GLOBAL.id))?.lockAt)||MF.lockAt,bareme:await (async()=>{const g=await store.league(GLOBAL);return Object.hasOwn(BAR,g?.bareme)?g.bareme:PUBRULE[GLOBAL];})()},publics:PUBLICS.filter(([,b])=>b!=='escalier'&&BAR[b]).map(([id,b],i)=>({id,rule:i+1,bareme:id===GLOBAL?'potes':b,name:BAR[b].name})),pubs:(await store.leaguesOf(acc.id)).filter(l=>isPub(l.id)).map(l=>l.id),custom:!!opts.customEvents||isOwner(acc)}};
    if(method==='POST'&&action==='account'){
     const first=body.first===undefined?acc.first:clean(body.first,40),last=body.last===undefined?acc.last:clean(body.last,40);
     const nick=body.nick===undefined?acc.nick||null:clean(body.nick,24)||null;if(body.nick!==undefined&&(!nick||nick.length<2))throw fail(400,'Choisis un pseudo d’au moins 2 caractères.');
@@ -375,17 +376,18 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    if(method==='POST'&&action==='pick'){
     const kind=body.kind==='second'?'second':'pre';
     const {ev,row,data}=await savePick(m,body.event,kind,body.data,now);
+    // La recopie se fait seulement dans mes ligues de la même règle (Règle 1 avec Règle 1, Express avec Express).
     // Option « mêmes choix dans toutes mes ligues » : on garde la trace (pour vérifier et rattraper plus tard) et on recopie.
     if(body.all===true&&row.league===GLOBAL){
-     const key='allpick:'+acc.id,prev=await store.getMeta(key),base0=prev&&prev.ev===row.id?prev:{};
+     const key='allpick:'+acc.id+':'+ev.bareme,prev=await store.getMeta(key),base0=prev&&prev.ev===row.id?prev:{};
      const pd=part(kind,data);if(kind==='pre'&&!pd.rank.length&&Array.isArray(body.data?.rank)){const rk=[...new Set(body.data.rank)].filter(x=>pd.qual.includes(x));if(rk.length===5)pd.rank=rk;}
-     const rec={...base0,ev:row.id,email:acc.emailkey,src:m.league,[kind]:pd,[kind+'At']:now,skip:Object.fromEntries(Object.entries(base0.skip||{}).filter(([k])=>!k.endsWith('|'+kind)))};
+     const rec={...base0,ev:row.id,rule:ev.bareme,email:acc.emailkey,src:m.league,[kind]:pd,[kind+'At']:now,skip:Object.fromEntries(Object.entries(base0.skip||{}).filter(([k])=>!k.endsWith('|'+kind)))};
      await store.setMeta(key,rec);
      const r=await syncAll(acc,rec,now,'copy',kind);
      return {status:200,data:{saved:true,copied:r.filter(x=>x.st==='copied'||x.st==='ok').length,failed:r.filter(x=>x.st==='closed').map(x=>x.name),incomplete:r.filter(x=>x.st==='incomplete').map(x=>x.name)}};
     }
     // Prono changé dans une seule ligue, sans l'option : cette ligue garde ses choix (le rattrapage ne l'écrase pas).
-    if(row.league===GLOBAL){const key='allpick:'+acc.id,prev=await store.getMeta(key);if(prev&&prev.ev===row.id&&!prev.skip?.[m.league+'|'+kind])await store.setMeta(key,{...prev,skip:{...prev.skip,[m.league+'|'+kind]:now}});}
+    if(row.league===GLOBAL){const key='allpick:'+acc.id+':'+ev.bareme,prev=await store.getMeta(key);if(prev&&prev.ev===row.id&&!prev.skip?.[m.league+'|'+kind])await store.setMeta(key,{...prev,skip:{...prev.skip,[m.league+'|'+kind]:now}});}
     return {status:200,data:{saved:true}};
    }
    if(method==='POST'&&action==='vote'){

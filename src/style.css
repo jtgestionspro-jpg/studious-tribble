@@ -869,3 +869,4 @@ body.forum-open #gnav{z-index:80}
 .hmact{padding:8px 10px;gap:6px}.hmact .allck{font-size:.8rem}
 @media (max-width:420px){#home{padding-left:10px;padding-right:10px}}
 .hmact label.allck,.act label.allck{display:flex;flex-direction:row;align-items:center;grid-template-columns:none}.hmact label.allck[hidden]{display:none}
+.vmodes.hmr{display:flex;flex-wrap:nowrap;gap:6px}.vmodes.hmr .pill{flex:1 1 0;width:auto;font-size:.8rem;padding:9px 6px;white-space:nowrap}

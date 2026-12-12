@@ -166,7 +166,7 @@ function rankList(ids,ev,{cut,gold,dis,key,goldTxt,cutTxt='À partir d’ici : �
  return '<ol class="rlist" data-rl="'+key+'"'+(dis?' data-dis="1"':'')+'>'+ids.map(row).join('')+'</ol>';
 }
 function moveIn(key,id,to){
- if(key==='hq'||key==='hs'){const H=S.hm;if(!H)return;const a=key==='hs'?H.sorder:H.order,f=a.indexOf(id);if(f<0)return;to=Math.max(0,Math.min(a.length-1,to));if(to===f)return;a.splice(f,1);a.splice(to,0,id);if(key==='hq')store.set(ORDK(H.ev),JSON.stringify(a));H.dirty=true;renderHomeMiss();return;}
+ if(key==='hq'||key==='hs'){const H=S.hm;if(!H)return;const a=key==='hs'?H.sorder:H.order,f=a.indexOf(id);if(f<0)return;to=Math.max(0,Math.min(a.length-1,to));if(to===f)return;a.splice(f,1);a.splice(to,0,id);if(key==='hq')store.set(H.ok,JSON.stringify(a));H.dirty=true;renderHomeMiss();return;}
  const ev=E();if(!ev)return;const arr=key==='s'?S.sec.order:ensureOrder(ev);if(!arr)return;
  const from=arr.indexOf(id);if(from<0)return;to=Math.max(0,Math.min(arr.length-1,to));if(to===from)return;
  arr.splice(from,1);arr.splice(to,0,id);
@@ -250,9 +250,12 @@ function renderRecap(){
  $('#rc-act').hidden=lk;
 }
 /** Mes autres ligues qui jouent le même événement officiel (Miss France) : ligue générale + ligues privées. */
-const otherLeagues=ev=>ev?.global&&me&&!S.demo?[...(me.pubs?.length?me.pubs:me.public?[me.public.id]:[]),...(me.leagues||[]).map(l=>l.id)].filter((id,i,a)=>id!==S.lid&&a.indexOf(id)===i):[];
+/** Mes autres parties de la même règle (Règle 1 avec Règle 1, Express avec Express) : c'est là que le prono est recopié. */
+const ruleName=b=>b==='express'?'Règle 2':'Règle 1';
+const sameRule=(b,except)=>me?[...(me.publics||[]).filter(p=>p.bareme===b&&(p.id===me.public?.id||(me.pubs||[]).includes(p.id))).map(p=>p.id),...(me.leagues||[]).filter(l=>(l.bareme||'potes')===b).map(l=>l.id)].filter((id,i,a)=>id!==except&&a.indexOf(id)===i):[];
+const otherLeagues=ev=>ev?.global&&me&&!S.demo?sameRule(ev.bareme,S.lid):[];
 const ALLK='couronnes.allpick',allOn=()=>store.get(ALLK)!=='0';
-function renderAll(box,ev){const o=otherLeagues(ev);box.hidden=!o.length;if(!o.length)return;box.querySelector('.allin').checked=allOn();box.querySelector('.alln').textContent=o.length===1?'mon autre ligue':'mes '+o.length+' autres ligues';}
+function renderAll(box,ev){const o=otherLeagues(ev);box.hidden=!o.length;if(!o.length)return;box.querySelector('.allin').checked=allOn();box.querySelector('.alln').textContent=(o.length===1?'mon autre partie ':'mes '+o.length+' autres parties ')+ruleName(ev.bareme);}
 /** Message après un enregistrement « toutes mes ligues » (la recopie est faite par le serveur). */
 function allMsg(){const r=S.lastRes;if(!r||r.copied===undefined)return '';return ' Recopié dans '+r.copied+' autre'+(r.copied>1?'s':'')+' ligue'+(r.copied>1?'s':'')+'.'+(r.failed?.length?' Pas possible dans : '+r.failed.join(', ')+' (fermé).':'')+(r.incomplete?.length?' Dans '+r.incomplete.join(', ')+' (Express), il faut aussi ton top 5 : va le faire dans cette ligue.':'');}
 const wantAll=ev=>allOn()&&otherLeagues(ev).length>0;
@@ -722,7 +725,7 @@ function renderLobby(){
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
  {const n=me.leagues.filter(unread).length,t=$('#t-mine');t.hidden=!me.leagues.length;t.textContent=n?n+' nouveau'+(n>1?'x':''):String(me.leagues.length);t.classList.toggle('new',!!n);}
  if(!S.htab)S.htab=store.get('couronnes.htab')||(me.leagues.length?'mine':'create');if(S.htab==='admin'&&!a.owner)S.htab='mine';homeTab(S.htab);
- $('#myleagues').innerHTML='<button type="button" class="hmcta" data-htab="miss"><i>👑</i><span><b>Choisis tes 12 Miss</b><small>'+(me.leagues.length?'Un seul classement, validé pour toutes tes ligues et le général.':'Pas besoin de ligue : tu joues direct dans le classement général.')+'</small></span><em>→</em></button>'+(me.public?'<ol class="llist"><li><button type="button" class="lrow gen" data-league="'+esc(me.public.id)+'"><span class="av" style="background:#2541d6">🌍</span><span class="lx"><b>Ligue générale</b><small>Tous les joueurs de l’appli · 🔴 Règle 1</small></span><em class="lgo">›</em></button></li></ol>':'')+(me.leagues.length?'<h3 class="dh lh">🏆 Mes ligues</h3><ol class="llist">'+me.leagues.map(l=>{const u=unread(l);return '<li><button type="button" class="lrow'+(u?' new':'')+'" data-league="'+esc(l.id)+'">'+av(l.name,l.id)+'<span class="lx"><b>'+esc(l.name)+'</b><small>par '+esc(l.author||'?')+(l.role==='admin'?' (toi)':'')+' · '+(l.players||1)+' joueur'+((l.players||1)>1?'s':'')+(BAR[l.bareme]?' · '+(l.bareme==='express'?'⚡ Règle 2':'🔴 Règle 1'):'')+'</small>'+(l.last?'<small class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+'</small>':'')+'</span>'+(u?'<em class="dot">Nouveau</em>':'<em class="lgo">›</em>')+'</button></li>';}).join('')+'</ol>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>');
+ $('#myleagues').innerHTML='<button type="button" class="hmcta" data-htab="miss"><i>👑</i><span><b>Vote pour tes Miss</b><small>2 votes au classement général : ⚡ Règle 2 avant 22 h, 🔴 Règle 1 en live jusqu’à 22 h 45.'+(me.leagues.length?' Et un bouton pour remplir toutes tes ligues.':' Pas besoin de ligue !')+'</small></span><em>→</em></button>'+(me.public?'<ol class="llist"><li><button type="button" class="lrow gen" data-league="'+esc(me.public.id)+'"><span class="av" style="background:#2541d6">🌍</span><span class="lx"><b>Ligue générale</b><small>Tous les joueurs de l’appli · 🔴 Règle 1</small></span><em class="lgo">›</em></button></li></ol>':'')+(me.leagues.length?'<h3 class="dh lh">🏆 Mes ligues</h3><ol class="llist">'+me.leagues.map(l=>{const u=unread(l);return '<li><button type="button" class="lrow'+(u?' new':'')+'" data-league="'+esc(l.id)+'">'+av(l.name,l.id)+'<span class="lx"><b>'+esc(l.name)+'</b><small>par '+esc(l.author||'?')+(l.role==='admin'?' (toi)':'')+' · '+(l.players||1)+' joueur'+((l.players||1)>1?'s':'')+(BAR[l.bareme]?' · '+(l.bareme==='express'?'⚡ Règle 2':'🔴 Règle 1'):'')+'</small>'+(l.last?'<small class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+'</small>':'')+'</span>'+(u?'<em class="dot">Nouveau</em>':'<em class="lgo">›</em>')+'</button></li>';}).join('')+'</ol>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>');
  $('#rule-x').innerHTML=ruleX($('[name=rule]:checked')?.value||'potes');
 }
 async function loadMe(){
@@ -981,41 +984,50 @@ fakeTick();setInterval(fakeTick,2200);
 setInterval(()=>{if(!S.data&&!me&&!$('#lobby').hidden)renderHead();},1000);
 document.addEventListener('click',e=>{if(e.target.closest('[data-demo]'))startDemo().catch(err=>say(err.message,true));});
 
-/* ---------- 👑 Mes Miss : un seul classement, validé pour toutes mes ligues ---------- */
+/* ---------- 👑 Mes Miss : mes 2 votes du général (Règle 1 en live, Règle 2 Express), recopiables dans mes ligues de la même règle ---------- */
+const HMR={potes:{lid:()=>me.public?.id,t:'🔴 Règle 1 · en live'},express:{lid:()=>'__pub_express__',t:'⚡ Règle 2 · Express'}};
 async function loadHomeMiss(){
- if(!me?.public)return;
- try{const d=await call('GET','state',{league:me.public.id});const row=d.events.find(e=>e.global);if(!row){$('#hm-list').innerHTML='<p class="mute">Pas d’événement en ce moment.</p>';return;}
-  const ev=resolve({...row,bareme:'potes'});ev.global=true;const p=d.mine?.[row.id]||null,all=ev.cands.map(c=>c[0]);
-  let saved=[];try{saved=JSON.parse(store.get(ORDK(ev))||'[]');}catch{}
-  const q=(p?.qual||[]).filter(id=>all.includes(id)),rest=saved.filter(id=>all.includes(id)&&!q.includes(id));
-  const order=S.hm?.dirty&&S.hm.ev.id===ev.id?S.hm.order:[...q,...rest,...all.filter(id=>!q.includes(id)&&!rest.includes(id))];
+ if(!me?.public)return;S.hmr=S.hmr||(Date.now()<(MF.expressAt||0)?'express':'potes');const rule=S.hmr,lid=HMR[rule].lid();
+ document.querySelectorAll('[data-hmr]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hmr===rule)));
+ try{const d=await call('GET','state',{league:lid});if(lid==='__pub_express__'&&!(me.pubs||[]).includes(lid))me.pubs=[...(me.pubs||[]),lid];
+  const row=d.events.find(e=>e.global);if(!row){$('#hm-list').innerHTML='<p class="mute">Pas d’événement en ce moment.</p>';return;}
+  const ev=resolve({...row,bareme:rule});ev.global=true;const p=d.mine?.[row.id]||null,all=ev.cands.map(c=>c[0]),ok=ORDK(ev)+':'+rule;
+  let saved=[];try{saved=JSON.parse(store.get(ok)||'[]');}catch{}
+  const same=S.hm&&S.hm.ev.id===ev.id&&S.hm.rule===rule&&S.hm.dirty;
+  const q=(p?.qual||[]).filter(id=>all.includes(id));
+  // Express : mon top 5 d'abord (dans l'ordre), puis le reste de mes 12.
+  const q2=rule==='express'&&p?.rank?.length?[...p.rank.filter(x=>q.includes(x)),...q.filter(x=>!p.rank.includes(x))]:q;
+  const rest=saved.filter(id=>all.includes(id)&&!q2.includes(id));
+  const order=same?S.hm.order:[...q2,...rest,...all.filter(id=>!q2.includes(id)&&!rest.includes(id))];
   const r=ev.results,sv=(p?.second||[]).filter(x=>r.qual.includes(x)),pq=q.filter(x=>r.qual.includes(x)&&!sv.includes(x));
-  const sorder=S.hm?.dirty&&S.hm.sorder?.length&&S.hm.ev.id===ev.id?S.hm.sorder:[...sv,...pq,...r.qual.filter(x=>!sv.includes(x)&&!pq.includes(x))];
-  S.hm={ev,p,order,sorder,dirty:S.hm?.dirty&&S.hm.ev.id===ev.id,now:d.now,base:Date.now()};renderHomeMiss();
+  const sorder=same&&S.hm.sorder?.length?S.hm.sorder:[...sv,...pq,...r.qual.filter(x=>!sv.includes(x)&&!pq.includes(x))];
+  S.hm={ev,rule,lid,p,order,sorder,ok,dirty:same,now:d.now,base:Date.now()};renderHomeMiss();
  }catch(e){$('#hm-list').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
 }
 function renderHomeMiss(){
- const H=S.hm;if(!H)return;const ev=H.ev,t=H.now+Date.now()-H.base,tour2=secOpen(ev),open=tour2||!isLocked(ev,t),exOpen=t<Math.min(ev.lockAt,MF.expressAt||MF.startAt)&&ev.phase==='open';
- const mk=new Set(H.p?.qual||[]);
- $('#hm-sub').innerHTML=tour2?'Les '+ev.results.qual.length+' sont tombées ! Classe-les de 1 à '+ev.results.qual.length+' : tes <b>'+ev.k+' premières</b> sont tes finalistes. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
-  :open?'Classe tes Miss une seule fois ici (⠿ ou ▲ ▼) : les <b>'+ev.n+' premières</b> sont tes qualifiées, à partir de la '+(ev.n+1)+'e c’est éliminé. Tes <b>'+ev.k+' premières</b> font ton podium en Express. Puis valide pour toutes tes ligues.'
-  :'Le tour est fermé. Voici ton classement enregistré.';
+ const H=S.hm;if(!H)return;const ev=H.ev,t=H.now+Date.now()-H.base,ex=H.rule==='express',tour2=!ex&&secOpen(ev),open=tour2||!isLocked(ev,t);
+ const mk=new Set(H.p?.qual||[]),o=sameRule(H.rule,H.lid);
+ $('#hm-sub').innerHTML=(ex?'<b>Avant 22 h</b> : donne ton top 12 dans l’ordre, du 1er au 12e. Tes <b>'+ev.k+' premières</b> sont ton podium (Miss France, puis ses dauphines). À 22 h, c’est figé.'
+  :tour2?'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
+  :'<b>En live, jusqu’à 22 h 45</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. Ensuite, tu classeras ton top 5 parmi les 12 annoncées.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>');
  $('#hm-list').innerHTML=tour2?rankList(H.sorder,ev,{cut:ev.results.qual.length,gold:ev.k,key:'hs',goldTxt:'👑 Ton top '+ev.k+' (finalistes)',restTxt:'La suite',mark:mk.size?mk:null})
-  :rankList(H.order,ev,{cut:ev.n,gold:ev.k,dis:!open,key:'hq',goldTxt:'👑 Ton top '+ev.k+' (podium Express)',restTxt:'Qualifiées'});
- $('#hm-act').hidden=!open;const g=$('#hm-gen').closest('label');g.hidden=tour2||!exOpen||(me.pubs||[]).includes('__pub_express__');
- $('#hm-save').textContent=tour2?'✅ Valider mon top '+ev.k+' partout':'✅ Valider partout';
+  :rankList(H.order,ev,{cut:ev.n,gold:ex?ev.k:0,dis:!open,key:'hq',goldTxt:'👑 Ton podium',restTxt:'Qualifiées'});
+ $('#hm-act').hidden=!open;const g=$('#hm-all').closest('label');g.hidden=!o.length;
+ if(!H.allSet){$('#hm-all').checked=true;H.allSet=true;}
+ $('#hm-alln').textContent=o.length+' ligue'+(o.length>1?'s':'')+' '+ruleName(H.rule);
+ $('#hm-save').textContent=tour2?'✅ Valider mon top '+ev.k:'✅ Valider mon vote '+ruleName(H.rule);
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-hmr]');if(!b)return;S.hmr=b.dataset.hmr;S.hm=null;$('#hm-res').innerHTML='';$('#hm-list').innerHTML='<p class="mute">Chargement…</p>';loadHomeMiss();});
 $('#hm-save').addEventListener('click',async()=>{
- const H=S.hm;if(!H)return;const ev=H.ev,tour2=secOpen(ev),b=$('#hm-save');b.disabled=true;
+ const H=S.hm;if(!H)return;const ev=H.ev,ex=H.rule==='express',tour2=!ex&&secOpen(ev),b=$('#hm-save');b.disabled=true;
  try{
-  // Les Règle 2 générale ne se remplit que si la case est cochée (on la rejoint au besoin).
-  if(!tour2&&$('#hm-gen').checked&&!$('#hm-gen').closest('label').hidden&&!(me.pubs||[]).includes('__pub_express__'))await call('GET','state',{league:'__pub_express__'}).catch(()=>{});
-  const data=tour2?{second:H.sorder.slice(0,ev.k)}:{qual:H.order.slice(0,ev.n),rank:H.order.slice(0,ev.k),bonus:H.p?.bonus||{}};
-  const r=await call('POST','pick',{league:me.public.id,event:ev.id,kind:tour2?'second':'pre',data,all:true});
-  if(!tour2&&!$('#hm-gen').checked){/* rien à défaire : la Règle 2 générale n'est remplie que si on l'a rejointe */}
+  const data=tour2?{second:H.sorder.slice(0,ev.k)}:{qual:H.order.slice(0,ev.n),rank:ex?H.order.slice(0,ev.k):[],bonus:H.p?.bonus||{}};
+  const all=$('#hm-all').checked&&!$('#hm-all').closest('label').hidden;
+  const r=await call('POST','pick',{league:H.lid,event:ev.id,kind:tour2?'second':'pre',data,all});
+  if(!tour2)store.set(H.ok,JSON.stringify(H.order));
   H.dirty=false;confetti();
-  $('#hm-res').innerHTML='<div class="hmok"><b>✅ C’est enregistré !</b><br>Ligue générale'+(r.copied?' + '+r.copied+' autre'+(r.copied>1?'s':'')+' partie'+(r.copied>1?'s':''):'')+' à jour.'+(r.failed?.length?'<br>⛔ Fermé : '+esc(r.failed.join(', '))+'.':'')+(r.incomplete?.length?'<br>✋ À compléter dans : '+esc(r.incomplete.join(', '))+'.':'')+'</div>';
-  const keep=$('#hm-res').innerHTML;await loadMe().catch(()=>{});homeTab('miss');$('#hm-res').innerHTML=keep;await loadHomeMiss();
+  const msg='<div class="hmok"><b>✅ Vote '+ruleName(H.rule)+' enregistré !</b><br>Classement général '+ruleName(H.rule)+(all&&r.copied?' + '+r.copied+' ligue'+(r.copied>1?'s':'')+' '+ruleName(H.rule):'')+' à jour.'+(r.failed?.length?'<br>⛔ Fermé : '+esc(r.failed.join(', '))+'.':'')+'</div>';
+  await loadMe().catch(()=>{});homeTab('miss');$('#hm-res').innerHTML=msg;
  }catch(e){say(e.message,true);}finally{b.disabled=false;}
 });
 
