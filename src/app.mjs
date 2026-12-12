@@ -1209,3 +1209,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rto]');if(
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hpick]');if(!b||b.disabled)return;const H=S.hm;if(!H)return;const id=b.dataset.hpick,n=H.ev.n;
  if(H.sel.has(id))H.sel.delete(id);else{if(H.sel.size>=n){say('Tu as déjà tes '+n+' : enlève-en une d’abord (touche-la).',true);return;}H.sel.add(id);}
  H.dirty=true;const y=scrollY;renderHomeMiss();scrollTo(0,y);});
+
+/* Admin : sauvegarde des votes (téléchargement, vérification, restauration depuis le journal). */
+async function bakCheck(fix){const box=$('#bakres');box.innerHTML='<p class="mute">…</p>';
+ try{const d=await call(fix?'POST':'GET','restore',fix?{fix:true}:undefined);
+  box.innerHTML='<p><b>'+d.ok+'</b> vote'+(d.ok>1?'s':'')+' identique'+(d.ok>1?'s':'')+' au journal'+(d.diff?' · <b style="color:#d6203a">'+d.diff+' différent'+(d.diff>1?'s':'')+'</b>':' ✅')+(d.fixed?' · <b style="color:#22a55a">'+d.fixed+' remis</b>':'')+(d.gone?' · '+d.gone+' joueur'+(d.gone>1?'s':'')+' parti'+(d.gone>1?'s':''):'')+'</p>'
+   +(d.list.length?'<ul class="mute">'+d.list.map(x=>'<li>'+esc(x.nick)+' · '+esc(x.league)+' · '+(x.st==='fixed'?'✅ remis':x.st==='failed'?'⛔ échec':'à remettre')+'</li>').join('')+'</ul>':'')
+   +(d.diff&&!fix?'<button class="btn sm danger" type="button" id="bakfix">♻️ Remettre les '+d.diff+' vote'+(d.diff>1?'s':'')+' du journal</button>':'');
+ }catch(e){box.innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
+}
+async function bakDownload(){const box=$('#bakres');box.innerHTML='<p class="mute">Préparation…</p>';
+ try{const d=await call('GET','backup');const blob=new Blob([JSON.stringify(d,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='sauvegarde-votes-'+new Date(d.at).toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  box.innerHTML='<p>✅ Téléchargé : <b>'+d.counts.current+'</b> votes actuels, <b>'+d.counts.log+'</b> lignes de journal.</p>';
+ }catch(e){box.innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
+}
+document.addEventListener('click',e=>{if(e.target.closest('#bakdl'))bakDownload();if(e.target.closest('#bakchk'))bakCheck(false);if(e.target.closest('#bakfix')&&confirm('Remettre ces votes tels qu’ils sont dans le journal ?'))bakCheck(true);});

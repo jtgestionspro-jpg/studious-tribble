@@ -86,6 +86,11 @@
           <button class="btn ghost sm" type="button" id="allchk">Vérifier</button>
           <div id="allres"></div>
         </details>
+        <details class="acct" id="admbak" open><summary>💾 Sauvegarde des votes</summary>
+          <p class="note">Chaque vote est copié dans un journal à part, jamais effacé. Télécharge une copie de tout (fichier à garder), vérifie que les votes actuels sont identiques au journal, et en cas de bug remets la dernière version enregistrée. Rien n’est jamais supprimé : la restauration remet seulement les votes différents du journal.</p>
+          <div class="chrow"><button class="btn sm" type="button" id="bakdl">⬇️ Télécharger la sauvegarde</button><button class="btn ghost sm" type="button" id="bakchk">Vérifier avec le journal</button></div>
+          <div id="bakres"></div>
+        </details>
         <details class="acct" id="admteam"><summary>🛡️ Administrateurs de l’appli</summary>
           <p class="note">Ajoute une personne de confiance : elle aura le même menu 👑 Admin que toi (résultats, inscrits…). Elle doit d’abord avoir créé son compte avec cet e-mail.</p>
           <ul class="oul" id="admlist"></ul>

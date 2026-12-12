@@ -80,7 +80,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   let m=typeof league==='string'&&league.length<=60?await store.memberOf(acc.id,league):null;
   // Compétition publique : chaque compte y entre au premier passage.
   if(!m&&isPub(league)){await globals(clock());if(league!==GLOBAL)await store.ensureLeague?.({id:league,invite:league,name:'Compétition publique',created:0,bareme:PUBRULE[league]});await join(acc,league,'player',PUBLIC_MAX);m=await store.memberOf(acc.id,league);}
-  if(!m)throw fail(403,'Tu ne fais pas partie de cette ligue.');return m;
+  if(!m)throw fail(403,'Tu ne fais pas partie de cette ligue.');m.account=acc.id;return m;
  }
  // Pseudo affiché dans la ligue : « Prénom N. », numéroté en cas de doublon.
  async function join(acc,league,role,max){
@@ -106,12 +106,19 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   if(row.league===GLOBAL){const lg=await store.league(m.league),lb=isPub(m.league)?(m.league===GLOBAL&&Object.hasOwn(BAR,lg?.bareme)?lg.bareme:PUBRULE[m.league]):Object.hasOwn(BAR,lg?.bareme)?lg.bareme:null;if(lb&&lb!==ev.bareme)ev=resolve({...row,bareme:lb});}
   return {ev,row};
  }
+ /** Sauvegarde : chaque prono enregistré est copié dans un journal à part (jamais écrasé) + sa dernière version. */
+ async function journal(m,evId,data,now,kind){
+  try{const rec={at:now,account:m.account,nick:m.nick||'',league:m.league,member:m.id,event:evId,kind,data};
+   await store.setMeta('snap:'+m.league+'|'+m.id+'|'+evId,rec);
+   await store.setMeta('log:'+String(now).padStart(14,'0')+':'+hex(4),rec);}catch(e){console.log('journal',e?.message);}
+ }
  async function savePick(m,id,kind,body,now){
   const {ev,row}=await evFor(m,id);
   const old=await store.entry(m.id,ev.id,m.league);
   if(kind==='second'&&!secOpen(ev,now))throw fail(409,'Le top 5 est fermé (30 min après l’annonce des 12).');
   const data=checkPick(ev,kind,body,old,now);
   if(!await store.putEntry(m.id,ev.id,data,now,kind==='second'?{phase:'second'}:{phase:'open',lockAfter:now},m.league))throw fail(409,'L’étape vient de fermer.');
+  await journal(m,ev.id,data,now,kind);
   return {ev,row,data};
  }
  const part=(kind,d)=>d?(kind==='second'?{second:d.second||[]}:{qual:d.qual||[],rank:d.rank||[],bonus:d.bonus||{}}):null;
@@ -121,7 +128,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
  async function syncAll(acc,rec,now,mode,only){
   const out=[];
   for(const l of await store.leaguesOf(acc.id)){
-   const m=await store.memberOf(acc.id,l.id);if(!m)continue;
+   const m=await store.memberOf(acc.id,l.id);if(!m)continue;m.account=acc.id;
    let ev,row;try{({ev,row}=await evFor(m,rec.ev));}catch{continue;}
    if(rec.rule&&ev.bareme!==rec.rule)continue;
    const name=l.id===GLOBAL?'Ligue générale':isPub(l.id)?PUBLIC_NAME:l.name;
@@ -138,7 +145,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     if(!fair){st='closed';continue;}
     next={...(next||{qual:[],rank:[],bonus:{}}),...want};st='fixed';
    }
-   if(mode==='fix'&&st==='fixed'&&!await store.putEntry(m.id,ev.id,next,now,{phase:row.phase,lockAfter:-1},m.league))st='todo';
+   if(mode==='fix'&&st==='fixed'){if(!await store.putEntry(m.id,ev.id,next,now,{phase:row.phase,lockAfter:-1},m.league))st='todo';else await journal(m,ev.id,next,now,'fix');}
    if(l.id!==rec.src||st!=='ok')out.push({league:l.id,name,st});
   }
   return out;
@@ -278,6 +285,30 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     }
     const c=st=>players.reduce((n,p)=>n+p.leagues.filter(x=>x.st===st).length,0);
     return {status:200,data:{players,ok:c('ok')+c('copied'),todo:c('todo'),fixed:c('fixed'),closed:c('closed')}};
+   }
+   // Sauvegarde des votes : téléchargement complet, puis vérification / restauration depuis le journal.
+   // La restauration n'écrit QUE les pronos dont le journal a une version différente ; rien n'est jamais effacé.
+   if(action==='backup'){
+    if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
+    const snaps=(await store.metaList('snap:')).map(x=>x.value).filter(Boolean),log=(await store.metaList('log:')).map(x=>x.value).filter(Boolean);
+    const names=new Map();for(const l of await store.allLeagues())names.set(l.id,l.name);
+    const cur=[];for(const r of await globals(now))for(const x of await store.eventEntries(r.id))cur.push({event:r.id,league:x.league,leagueName:x.league===GLOBAL?'Ligue générale':names.get(x.league)||x.league,account:x.account,nick:x.nick||x.mnick,name:(x.first||'')+' '+(x.last||''),data:x.data});
+    return {status:200,data:{at:now,counts:{current:cur.length,snaps:snaps.length,log:log.length},current:cur,snaps,log}};
+   }
+   if(action==='restore'){
+    if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
+    const fix=method==='POST'&&body.fix===true,out=[];let ok=0,diff=0,fixed=0,gone=0;
+    for(const {value:s} of await store.metaList('snap:')){
+     if(!s?.member||!s.data)continue;
+     const m=await store.memberOf(s.account,s.league);if(!m||m.id!==s.member){gone++;continue;}
+     const cur=await store.entry(s.member,s.event,s.league);
+     if(cur&&eqp(part('pre',cur),part('pre',s.data))&&eqp(part('second',cur),part('second',s.data))){ok++;continue;}
+     diff++;let st='diff';
+     if(fix){const row=await store.event(s.league,s.event)||await store.event(GLOBAL,s.event);
+      if(row&&await store.putEntry(s.member,s.event,s.data,now,{phase:row.phase,lockAfter:-1},s.league)){st='fixed';fixed++;}else st='failed';}
+     out.push({nick:s.nick,league:s.league===GLOBAL?'Ligue générale':(await store.league(s.league))?.name||s.league,st,at:s.at});
+    }
+    return {status:200,data:{ok,diff,fixed,gone,list:out.slice(0,300)}};
    }
    // Équipe de l'appli : administrateurs ajoutés et liens de nouveau mot de passe.
    if(action==='admins'||action==='resets'||action==='resetlink'){

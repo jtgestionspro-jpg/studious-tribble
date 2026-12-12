@@ -6,6 +6,7 @@ export function memoryStore(){
  const META=new Map();
  return {
   async eventEntries(ev){return [...EN.values()].filter(e=>e.event===ev).map(e=>{const m=M.get(e.member);if(!m?.account)return null;const a=A.get(m.account)||{};return {data:copy(e.data),account:m.account,league:m.league,mnick:m.nick,bareme:L.get(m.league)?.bareme??null,nick:a.nick,first:a.first,last:a.last};}).filter(Boolean);},
+  async metaList(p){return [...META.keys()].filter(k=>k.startsWith(p)).sort().map(k=>({key:k,value:copy(META.get(k))}));},
   async metaKeys(p){return [...META.keys()].filter(k=>k.startsWith(p));},
   async getMeta(k){return copy(META.get(k))??null;},
   async setMeta(k,v){if(v==null)META.delete(k);else META.set(k,copy(v));},
