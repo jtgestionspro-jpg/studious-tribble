@@ -86,7 +86,8 @@ function renderHead(){
   return;}
  const pub=!!S.data.league.public;
  $('#lmode').textContent=S.demo?'ESSAI LOCAL · RÉSULTATS FICTIFS':(pub?'🏆 COMPÉTITION PUBLIQUE · ':'LIGUE SUR INVITATION · ')+S.data.players+' joueur'+(S.data.players>1?'s':'');
- $('#lname').textContent=pub?'Qui l’emporte ?':S.data.league.name;$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
+ $('#lname').textContent=pub?'Qui l’emporte ?':S.data.league.name;
+ {const r=ruleOf(ev);$('#lrule').hidden=!r;if(r)$('#lrule').textContent='📜 Règle '+r.num+' · '+r.name;}$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
  $('#share').hidden=$('#copy').hidden=!!S.demo||pub;
  if(!ev){$('#kick').textContent=S.data.league.name.toUpperCase();$('#evname').textContent='Pas encore d’événement';$('#cd').innerHTML='';}
  else{
@@ -254,9 +255,14 @@ function renderBoard(){
 }
 
 /* ---------- Règles ---------- */
+/** Règle de la ligue pour un événement à barème (Miss France…) : « Règle 2 · Express ». */
+function ruleOf(ev){if(!ev||!isSel(ev))return null;const keys=Object.keys(BAR),i=keys.indexOf(ev.bareme);return i<0?null:{num:i+1,...BAR[ev.bareme]};}
 function renderRules(){
- const ev=E();if(!ev){$('#rules-dyn').innerHTML='<p>Les règles s’affichent dès qu’un événement est ajouté à la ligue.</p>';return;}
+ const ev=E();const r=ruleOf(ev);
+ $('#rules-dyn').dataset.rule=r?'1':'';
+ if(!ev){$('#rules-dyn').innerHTML='<p>Les règles s’affichent dès qu’un événement est ajouté à la ligue.</p>';return;}
  const card=(v,t)=>'<div class="rule"><b>'+v+'</b>'+t+'</div>',W=esc(ev.qual||''),when=esc(fmtDate(ev.lockAt));let h='';
+ const banner=r?'<div class="lrule"><small>'+(S.data.league.public?'La règle de la compétition publique':'La règle de ta ligue « '+esc(S.data.league.name)+' »')+' pour '+esc(ev.name)+'</small><b>📜 Règle '+r.num+' · '+esc(r.name)+'</b><span>'+esc(r.tag)+'. '+esc(r.desc)+'</span>'+(isAdmin()&&!S.data.league.public?'<em>Tu organises la ligue : tu peux changer la règle dans la Régie jusqu’au début du direct.</em>':'')+'</div>':'';
  const lim=esc(hhmm(ev.lockAt));
  if(isSel(ev)&&ev.bareme==='potes'){const RP=Array.from({length:ev.k},(_,i)=>rp(i)),sum=RP.reduce((a,b)=>a+b,0);
   h='<h3>Le déroulé de la soirée</h3><ol class="tl flow">'+
@@ -284,7 +290,7 @@ function renderRules(){
  }else h='<p>Une réponse par question avant le '+when+'. Chaque bonne réponse rapporte les points indiqués. Les pronos restent secrets jusqu’à la clôture.</p><div class="rules">'+ev.qs.map(q=>card('+'+q.pts,esc(q.t))).join('')+'</div><p class="mute">'+maxPts(ev)+' points max. En cas d’égalité, le plus de bonnes réponses passe devant.</p>';
  if(isSel(ev))h+='<h3 style="margin-top:26px">Les barèmes au choix de l’organisateur</h3><div class="evl">'+Object.entries(BAR).map(([k,b])=>'<div class="evi'+(k===ev.bareme?' cur':'')+'"><div><b>'+esc(b.name)+(k===ev.bareme?' · celui de cet événement':'')+'</b><span class="mute">'+esc(b.tag)+' · '+maxPts(resolve({id:ev.id,ref:ev.ref,def:ev.ref?null:ev,bareme:k,lockAt:ev.lockAt}))+' pts</span><p style="margin:4px 0 0;font-size:15px">'+esc(b.desc)+'</p></div></div>').join('')+'</div>';
  if(ev.votes)h+='<p>Pendant l’émission, vote aussi dans l’onglet Soirée pour la plus belle tenue de chaque tableau et le plus beau costume régional. Pas de points, mais la gloire.</p>';
- $('#rules-dyn').innerHTML=h;
+ $('#rules-dyn').innerHTML=banner+h;
 }
 
 /* ---------- Salon ---------- */
