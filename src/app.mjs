@@ -259,7 +259,7 @@ function renderAll(box,ev){const o=otherLeagues(ev);box.hidden=!o.length;if(!o.l
 /** Message après un enregistrement « toutes mes ligues » (la recopie est faite par le serveur). */
 function allMsg(){const r=S.lastRes;if(!r||r.copied===undefined)return '';return ' Recopié dans '+r.copied+' autre'+(r.copied>1?'s':'')+' ligue'+(r.copied>1?'s':'')+'.'+(r.failed?.length?' Pas possible dans : '+r.failed.join(', ')+' (fermé).':'')+(r.incomplete?.length?' Dans '+r.incomplete.join(', ')+' (Express), il faut aussi ton top 5 : va le faire dans cette ligue.':'');}
 const wantAll=ev=>allOn()&&otherLeagues(ev).length>0;
-document.addEventListener('change',e=>{if(e.target.classList?.contains('allin')){store.set(ALLK,e.target.checked?'1':'0');document.querySelectorAll('.allin').forEach(x=>x.checked=e.target.checked);}});
+document.addEventListener('change',e=>{if(e.target.id==='hm-all')renderHomeMiss();if(e.target.classList?.contains('allin')){store.set(ALLK,e.target.checked?'1':'0');document.querySelectorAll('.allin').forEach(x=>x.checked=e.target.checked);}});
 const draftOk=()=>{const ev=E(),d=S.draft;return isSel(ev)?d.qual.length===ev.n&&(!ev.pre||d.rank.every(Boolean)):ev.qs.every(q=>d.ans[q.id]);};
 function renderBar(){
  const ev=E(),d=S.draft,p=$('#prog'),nx=$('#next'),L=lastStep();
@@ -324,7 +324,7 @@ function renderBoard(){
 /* ---------- Règles ---------- */
 /** Règle de la ligue pour un événement à barème (Miss France…) : « Règle 2 · Express ». */
 /* Les 2 règles proposées (Escalier reste lisible pour d'anciennes ligues, mais n'est plus proposée). */
-const RULE_KEYS=['potes','express'];
+const RULE_KEYS=['potes'];
 const ruleOpts=cur=>Object.keys(BAR).filter(k=>RULE_KEYS.includes(k)||k===cur);
 const ruleTag=k=>'Règle '+(Object.keys(BAR).indexOf(k)+1)+' '+BAR[k].name;
 const RULEX={
@@ -374,7 +374,7 @@ function renderRules(){
    (ev.bonus.length?'<h3>Les paris bonus</h3><div class="rules">'+ev.bonus.map(b=>card('+'+b[2],esc(b[1].toLowerCase()))).join('')+'</div>':'')+
    '<p class="mute">'+maxPts(ev)+' points max. En cas d’égalité, celui qui avait '+esc(ev.win)+' dans son prono d’avant passe devant, puis celui qui a le plus de '+W+'.</p>';
  }else h='<p>Une réponse par question avant le '+when+'. Chaque bonne réponse rapporte les points indiqués. Les pronos restent secrets jusqu’à la clôture.</p><div class="rules">'+ev.qs.map(q=>card('+'+q.pts,esc(q.t))).join('')+'</div><p class="mute">'+maxPts(ev)+' points max. En cas d’égalité, le plus de bonnes réponses passe devant.</p>';
- if(isSel(ev))h+='<h3 style="margin-top:26px">Les 2 règles au choix de l’organisateur</h3><div class="evl">'+Object.entries(BAR).filter(([k])=>RULE_KEYS.includes(k)||k===ev.bareme).map(([k,b])=>'<div class="evi'+(k===ev.bareme?' cur':'')+'"><div><b>'+esc(b.name)+(k===ev.bareme?' · celui de cet événement':'')+'</b><span class="mute">'+esc(b.tag)+' · '+maxPts(resolve({id:ev.id,ref:ev.ref,def:ev.ref?null:ev,bareme:k,lockAt:ev.lockAt}))+' pts</span><p style="margin:4px 0 0;font-size:15px">'+esc(b.desc)+'</p></div></div>').join('')+'</div>';
+ if(isSel(ev))h+='<h3 style="margin-top:26px">La règle du jeu</h3><div class="evl">'+Object.entries(BAR).filter(([k])=>RULE_KEYS.includes(k)||k===ev.bareme).map(([k,b])=>'<div class="evi'+(k===ev.bareme?' cur':'')+'"><div><b>'+esc(b.name)+(k===ev.bareme?' · celui de cet événement':'')+'</b><span class="mute">'+esc(b.tag)+' · '+maxPts(resolve({id:ev.id,ref:ev.ref,def:ev.ref?null:ev,bareme:k,lockAt:ev.lockAt}))+' pts</span><p style="margin:4px 0 0;font-size:15px">'+esc(b.desc)+'</p></div></div>').join('')+'</div>';
  if(ev.votes)h+='<p>Pendant l’émission, vote aussi dans l’onglet Soirée pour la plus belle tenue de chaque tableau et le plus beau costume régional. Pas de points, mais la gloire.</p>';
  $('#rules-dyn').innerHTML=banner+h;
 }
@@ -706,7 +706,7 @@ function renderGRule(){
 }
 document.addEventListener('change',async e=>{const s=e.target.closest('[data-grule]');if(!s)return;try{await call('POST','rules',{league:me.public.id,bareme:s.value});S.grule=s.value;if(me.public)me.public.bareme=s.value;renderLobby();say('Ligue générale : '+BAR[s.value].name+'.');}catch(err){say(err.message,true);}});
 function homeMark(t){document.querySelectorAll('#gnav [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));}
-function homeTab(t){const was=S.htab;S.htab=t;store.set('couronnes.htab',t);if(t==='join')loadDir();if(t==='admin')renderGRule();if(t==='open'&&(was!=='open'||!$('#gboard').innerHTML))loadGBoard();if(t==='miss'){$('#hm-res').innerHTML='';loadHomeMiss();}document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=p.dataset.pane!==t);}
+function homeTab(t0){const t=t0==='create'||t0==='join'?'leagues':t0==='miss'?'mine':t0;const was=S.htab;S.htab=t;store.set('couronnes.htab',t);if(t==='leagues')loadDir();if(t==='admin')renderGRule();if(t==='open'&&(was!=='open'||!$('#gboard').innerHTML))loadGBoard();if(t==='mine'&&me){if(was!=='mine')$('#hm-res').innerHTML='';loadHomeMiss();}document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=!(p.dataset.pane===t||(t==='leagues'&&(p.dataset.pane==='create'||p.dataset.pane==='join'))||(t==='mine'&&p.dataset.pane==='miss')));}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-htab]');if(!b)return;if(S.data){S.htab=b.dataset.htab;homeMark(S.htab);exit();scrollTo(0,0);return;}homeTab(b.dataset.htab);if(b.closest('.tiles')&&$('#home .evhead'))scrollTo({top:$('#home .evhead').getBoundingClientRect().top+scrollY-70,behavior:'smooth'});if(b.dataset.htab==='create')$('#roomName').focus({preventScroll:true});else if(b.dataset.htab==='join')$('#code').focus({preventScroll:true});});
 /* Pseudo proposé à l'inscription : « Prénom N. », ou une variante au dé 🎲. Modifiable librement. */
 const NICKS=['👑','la Couronne','Star','Diva','le Pronostiqueur','Fan de Miss','du Jury','Écharpe d’or'];let nickTouched=false,nickN=0;
@@ -724,8 +724,8 @@ function renderLobby(){
  const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
  {const n=me.leagues.filter(unread).length,t=$('#t-mine');t.hidden=!me.leagues.length;t.textContent=n?n+' nouveau'+(n>1?'x':''):String(me.leagues.length);t.classList.toggle('new',!!n);}
- if(!S.htab)S.htab=store.get('couronnes.htab')||(me.leagues.length?'mine':'create');if(S.htab==='admin'&&!a.owner)S.htab='mine';homeTab(S.htab);
- $('#myleagues').innerHTML='<button type="button" class="hmcta" data-htab="miss"><i>👑</i><span><b>Vote pour tes Miss</b><small>2 votes au classement général : ⚡ Règle 2 avant 22 h, 🔴 Règle 1 en live jusqu’à 22 h 45.'+(me.leagues.length?' Et un bouton pour remplir toutes tes ligues.':' Pas besoin de ligue !')+'</small></span><em>→</em></button>'+(me.public?'<ol class="llist"><li><button type="button" class="lrow gen" data-league="'+esc(me.public.id)+'"><span class="av" style="background:#2541d6">🌍</span><span class="lx"><b>Ligue générale</b><small>Tous les joueurs de l’appli · 🔴 Règle 1</small></span><em class="lgo">›</em></button></li></ol>':'')+(me.leagues.length?'<h3 class="dh lh">🏆 Mes ligues</h3><ol class="llist">'+me.leagues.map(l=>{const u=unread(l);return '<li><button type="button" class="lrow'+(u?' new':'')+'" data-league="'+esc(l.id)+'">'+av(l.name,l.id)+'<span class="lx"><b>'+esc(l.name)+'</b><small>par '+esc(l.author||'?')+(l.role==='admin'?' (toi)':'')+' · '+(l.players||1)+' joueur'+((l.players||1)>1?'s':'')+(BAR[l.bareme]?' · '+(l.bareme==='express'?'⚡ Règle 2':'🔴 Règle 1'):'')+'</small>'+(l.last?'<small class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+'</small>':'')+'</span>'+(u?'<em class="dot">Nouveau</em>':'<em class="lgo">›</em>')+'</button></li>';}).join('')+'</ol>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>');
+ if(!S.htab)S.htab=store.get('couronnes.htab')||'mine';if(['miss','create','join'].includes(S.htab))S.htab=S.htab==='miss'?'mine':'leagues';if(S.htab==='admin'&&!a.owner)S.htab='mine';homeTab(S.htab);
+ $('#myleagues').innerHTML='<h3 class="dh lh">🏆 Mes ligues</h3>'+(me.public?'<ol class="llist"><li><button type="button" class="lrow gen" data-league="'+esc(me.public.id)+'"><span class="av" style="background:#2541d6">🌍</span><span class="lx"><b>Ligue générale</b><small>Tous les joueurs de l’appli</small></span><em class="lgo">›</em></button></li></ol>':'')+(me.leagues.length?'<ol class="llist">'+me.leagues.map(l=>{const u=unread(l);return '<li><button type="button" class="lrow'+(u?' new':'')+'" data-league="'+esc(l.id)+'">'+av(l.name,l.id)+'<span class="lx"><b>'+esc(l.name)+'</b><small>par '+esc(l.author||'?')+(l.role==='admin'?' (toi)':'')+' · '+(l.players||1)+' joueur'+((l.players||1)>1?'s':'')+'</small>'+(l.last?'<small class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+'</small>':'')+'</span>'+(u?'<em class="dot">Nouveau</em>':'<em class="lgo">›</em>')+'</button></li>';}).join('')+'</ol>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>')+'<button type="button" class="btn ghost hrl" data-htab="rules">📜 Les règles et la liste des 31 Miss</button>';
  $('#rule-x').innerHTML=ruleX($('[name=rule]:checked')?.value||'potes');
 }
 async function loadMe(){
@@ -987,7 +987,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-demo]'))startDe
 /* ---------- 👑 Mes Miss : mes 2 votes du général (Règle 1 en live, Règle 2 Express), recopiables dans mes ligues de la même règle ---------- */
 const HMR={potes:{lid:()=>me.public?.id,t:'🔴 Règle 1 · en live'},express:{lid:()=>'__pub_express__',t:'⚡ Règle 2 · Express'}};
 async function loadHomeMiss(){
- if(!me?.public)return;S.hmr=S.hmr||(Date.now()<(MF.expressAt||0)?'express':'potes');const rule=S.hmr,lid=HMR[rule].lid();
+ if(!me?.public)return;S.hmr='potes';const rule=S.hmr,lid=HMR[rule].lid();
  document.querySelectorAll('[data-hmr]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hmr===rule)));
  try{const d=await call('GET','state',{league:lid});if(lid==='__pub_express__'&&!(me.pubs||[]).includes(lid))me.pubs=[...(me.pubs||[]),lid];
   const row=d.events.find(e=>e.global);if(!row){$('#hm-list').innerHTML='<p class="mute">Pas d’événement en ce moment.</p>';return;}
@@ -1015,8 +1015,8 @@ function renderHomeMiss(){
   :rankList(H.order,ev,{cut:ev.n,gold:ex?ev.k:0,dis:!open,key:'hq',goldTxt:'👑 Ton podium',restTxt:'Qualifiées'});
  $('#hm-act').hidden=!open;const g=$('#hm-all').closest('label');g.hidden=!o.length;
  if(!H.allSet){$('#hm-all').checked=true;H.allSet=true;}
- $('#hm-alln').textContent=o.length+' ligue'+(o.length>1?'s':'')+' '+ruleName(H.rule);
- $('#hm-save').textContent=tour2?'✅ Valider mon top '+ev.k:'✅ Valider mon vote '+ruleName(H.rule);
+ $('#hm-alln').textContent=o.length+' ligue'+(o.length>1?'s':'');
+ $('#hm-save').textContent=(tour2?'✅ Valider mon top '+ev.k:'✅ Valider mes 12')+(o.length&&$('#hm-all').checked?' (général + '+o.length+' ligue'+(o.length>1?'s':'')+')':' (général)');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hmr]');if(!b)return;S.hmr=b.dataset.hmr;S.hm=null;$('#hm-res').innerHTML='';$('#hm-list').innerHTML='<p class="mute">Chargement…</p>';loadHomeMiss();});
 $('#hm-save').addEventListener('click',async()=>{
@@ -1027,7 +1027,7 @@ $('#hm-save').addEventListener('click',async()=>{
   const r=await call('POST','pick',{league:H.lid,event:ev.id,kind:tour2?'second':'pre',data,all});
   if(!tour2)store.set(H.ok,JSON.stringify(H.order));
   H.dirty=false;confetti();
-  const msg='<div class="hmok"><b>✅ Vote '+ruleName(H.rule)+' enregistré !</b><br>Classement général '+ruleName(H.rule)+(all&&r.copied?' + '+r.copied+' ligue'+(r.copied>1?'s':'')+' '+ruleName(H.rule):'')+' à jour.'+(r.failed?.length?'<br>⛔ Fermé : '+esc(r.failed.join(', '))+'.':'')+'</div>';
+  const msg='<div class="hmok"><b>✅ C’est enregistré !</b><br>Classement général'+(all&&r.copied?' + '+r.copied+' ligue'+(r.copied>1?'s':''):'')+' à jour. Tu peux changer jusqu’à la clôture.'+(r.failed?.length?'<br>⛔ Fermé : '+esc(r.failed.join(', '))+'.':'')+'</div>';
   await loadMe().catch(()=>{});homeTab('miss');$('#hm-res').innerHTML=msg;
  }catch(e){say(e.message,true);}finally{b.disabled=false;}
 });

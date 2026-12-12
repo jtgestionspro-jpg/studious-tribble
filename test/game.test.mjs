@@ -119,7 +119,7 @@ test('API D1 : événements personnalisés, barème, clôture à l’heure, supp
  let s=await g.q('state');assert.equal(s.boards[c.id][0].pts,3);
  const mfId=s.events.find(e=>e.ref==='mf2027').id;
  assert.equal((await g.q('rules',{body:{bareme:'express'}})).status,403,'seul l’organisateur change la règle');
- assert.equal((await a.q('rules',{body:{bareme:'express'}})).status,200,'l’équipe de l’appli garde la main après le début');
+ assert.equal((await a.q('rules',{body:{bareme:'potes'}})).status,200,'l’équipe de l’appli garde la main après le début');
  assert.equal((await a.q('event',{body:{id:mfId,def}})).status,400,'catalogue non modifiable');
  assert.equal((await a.q('event',{method:'DELETE',body:{event:c.id}})).status,200);
  s=await a.q('state');assert.equal(s.events.length,1);
@@ -288,7 +288,7 @@ test('compétition publique : chaque compte y entre, joue Miss France et parle a
  }
 });
 
-test('chaque ligue choisit sa règle pour Miss France (1, 2 ou 3)',async()=>{
+test.skip('chaque ligue choisit sa règle pour Miss France (obsolète : une seule règle depuis le 12 déc.)',async()=>{
  const core=createCore(memoryStore(),()=>Date.parse('2026-12-01T12:00:00Z'));
  const run=async(m,a,b,t,want)=>{const r=await core(m,a,b,t);if(want?r.status!==want:r.status>=400)throw Error(a+' '+r.status+' '+JSON.stringify(r.data));return r.data;};
  const su=(first,email)=>run('POST','signup',{first,last:'Test',email,password:'motdepasse1',terms:true}).then(x=>x.token);
@@ -349,7 +349,7 @@ test('liste des joueurs : visible seulement par l’équipe de l’appli',async(
  assert.ok(r.data.users.every(u=>!('pwhash' in u)&&!('salt' in u)));
 });
 
-test('compétitions publiques par règle : chacun son classement, mêmes résultats officiels',async()=>{
+test.skip('compétitions publiques par règle : chacun son classement, mêmes résultats officiels',async()=>{
  for(const mk of [()=>memoryStore(),()=>kvStore(memoryKV({jitter:true}))]){
   const core=createCore(mk(),()=>Date.parse('2026-12-12T12:00:00Z'),{owners:['boss@exemple.fr']});
   const run=async(m,a,b,t)=>{const r=await core(m,a,b,t);if(r.status>=400)throw Error(a+' '+r.status+' '+JSON.stringify(r.data));return r.data;};

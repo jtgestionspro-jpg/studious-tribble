@@ -109,17 +109,17 @@
         </details>
       </section>
       <div class="evhead"><b>👑 Miss France 2027</b><span>Ce soir · 21 h 10 · TF1</span></div>
-      <div class="hpane" data-pane="mine"><div id="myleagues"></div></div>
-      <div class="hpane" data-pane="miss" hidden><h3 class="dh">👑 Mes votes · classement général</h3><p class="mute">Tu as <b>2 votes</b> dans le classement général de tous les joueurs, un par règle.</p>
-        <div class="vmodes hmr" role="group" aria-label="Règle"><button class="pill" type="button" data-hmr="express" aria-pressed="false">⚡ Règle 2 · avant 22 h</button><button class="pill" type="button" data-hmr="potes" aria-pressed="true">🔴 Règle 1 · live</button></div>
+      <div class="hpane" data-pane="miss"><h3 class="dh">👑 Choisis tes 12 Miss</h3><p class="mute">Ton vote compte pour le <b>classement général</b> de tous les joueurs, et si tu veux pour toutes tes ligues.</p>
         <div id="hm-rx"></div><p class="rhelp" id="hm-sub"></p><div id="hm-list"><p class="mute">Chargement…</p></div>
         <div class="hmact" id="hm-act" hidden><label class="allck"><input type="checkbox" id="hm-all" checked><span>Aussi dans mes <b id="hm-alln"></b></span></label><button class="btn" type="button" id="hm-save">✅ Valider</button></div><div id="hm-res"></div></div>
+      <div class="hpane" data-pane="mine"><div id="myleagues"></div></div>
+
       <div class="hpane" data-pane="create" hidden>
+      <h3 class="dh">➕ Créer une ligue entre amis</h3>
       <form id="enter">
         <label>Nom de la nouvelle ligue<input id="roomName" required minlength="3" maxlength="55" placeholder="Ex. Le salon des pronos"></label>
-        <fieldset class="rules"><legend>Choisis ta règle du jeu</legend>
+        <fieldset class="rules"><legend>La règle du jeu</legend>
           <label class="rule"><input type="radio" name="rule" value="potes" checked><span><b>🔴 Règle 1 · Le prono des potes</b><small>En live pendant l’émission · clôture vers 22 h 45</small></span></label>
-          <label class="rule"><input type="radio" name="rule" value="express"><span><b>⚡ Règle 2 · Express</b><small>Tout avant 22 h, puis clôture totale</small></span></label>
           <div id="rule-x"></div>
         </fieldset>
         <fieldset class="rules vis"><legend>Qui peut la rejoindre ?</legend>
@@ -130,6 +130,7 @@
       </form>
       </div>
       <div class="hpane" data-pane="join" hidden>
+      <h3 class="dh" style="margin-top:18px">🔑 Rejoindre une ligue</h3>
       <form id="joinf" class="row2">
         <label>Code d’invitation<input id="code" required maxlength="18" placeholder="Code à 12 caractères" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <button class="btn alt" id="join" type="submit">Rejoindre la ligue</button>
@@ -145,7 +146,7 @@
       <ol class="lb gboard" id="gboard"></ol>
       <div class="pubr pubr2" id="pubr" hidden></div>
       </div>
-      <div class="hpane" data-pane="rules" hidden><h3 class="dh">📜 Les règles du jeu</h3><p class="mute">2 règles au choix. Chaque ligue choisit la sienne à la création.</p><div id="hrules"></div><details class="misslist" id="misslist"><summary><b>👑 La liste des Miss</b><span class="rxm"></span></summary><div id="missl"></div></details></div>
+      <div class="hpane" data-pane="rules" hidden><h3 class="dh">📜 Les règles du jeu</h3><p class="mute">Une seule règle, en live pendant l’émission.</p><div id="hrules"></div><details class="misslist" id="misslist"><summary><b>👑 La liste des Miss</b><span class="rxm"></span></summary><div id="missl"></div></details></div>
       <button type="button" class="btn ghost" data-shareapp>📣 Inviter des amis sur l’appli</button>
       <div class="hpane" data-pane="account" hidden><h3 class="dh">👤 Mon compte</h3><div class="acct acctflat" id="acctbox">
 
@@ -197,7 +198,7 @@
       <h2>🎮 Essaie la démo</h2>
       <p>Les 31 candidates réelles de Miss France 2027, deux amis fictifs, et une soirée simulée de bout en bout. L’essai reste sur ton appareil, sans compte, et ne touche à aucune ligue.</p>
       <button class="btn ghost" id="demo" type="button">Lancer la démo</button>
-      <ul class="ticks"><li>2 règles au choix : en live pendant l’émission, ou Express avant 22 h</li><li>Classement en direct et classement de saison</li><li>Salon de discussion de la ligue</li></ul>
+      <ul class="ticks"><li>Une règle simple : tes 12 Miss, puis ton top 5, en live pendant l’émission</li><li>Classement en direct et classement de saison</li><li>Salon de discussion de la ligue</li></ul>
     </div>
     <div class="cta rv"><b>Prêt à décrocher la couronne ?</b><a class="btn big3" href="#auth">Créer mon compte</a></div>
   </div>
@@ -405,12 +406,9 @@
 </div>
 <footer>Jeu indépendant et gratuit, sans affiliation avec TF1, la Société Miss France ni les organisateurs ou diffuseurs des autres événements.</footer>
       <nav class="tiles" id="gnav" role="tablist" aria-label="Menu principal" hidden>
-        <button type="button" role="tab" data-htab="mine"><i>🏆</i><b>Ligues</b><em id="t-mine" hidden></em></button>
-        <button type="button" role="tab" data-htab="miss"><i>👑</i><b>Mes Miss</b></button>
-        <button type="button" role="tab" data-htab="create"><i>➕</i><b>Créer</b></button>
-        <button type="button" role="tab" data-htab="join"><i>🔑</i><b>Rejoindre</b></button>
-        <button type="button" role="tab" data-htab="open"><i>🌍</i><b>Général</b></button>
-        <button type="button" role="tab" data-htab="rules"><i>📜</i><b>Règles</b></button>
+        <button type="button" role="tab" data-htab="mine"><i>🏠</i><b>Accueil</b><em id="t-mine" hidden></em></button>
+        <button type="button" role="tab" data-htab="open"><i>🌍</i><b>Classement</b></button>
+        <button type="button" role="tab" data-htab="leagues"><i>🏆</i><b>Ligues</b></button>
         <button type="button" data-forum aria-label="Ouvrir le forum"><i>💬</i><b>Forum</b><em id="t-forum" class="new" hidden></em></button>
         <button type="button" role="tab" data-htab="account"><i>👤</i><b>Compte</b></button>
         <button type="button" role="tab" data-htab="admin" id="t-admin" hidden><i>👑</i><b>Admin</b></button>
