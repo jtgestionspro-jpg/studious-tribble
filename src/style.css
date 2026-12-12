@@ -838,3 +838,9 @@ body.forum-open #gnav{z-index:80}
 .rrow,.rrow .rn b{color:#0b1440}.rmv{color:#0b1440}
 #sec .rhelp{color:#e8ecff}#sec .rhelp span[style]{color:#86f0ad!important}#sec .rhelp span[style*="6b7080"]{color:#d4d8e4!important}
 #sec .rtag{color:#86f0ad}#sec .rtag.gold{color:#ffd54a}
+
+/* V25 : classement de tous les paris */
+.gmode{display:flex;gap:6px;margin:6px 0}.gmode .pill[aria-pressed=true]{background:var(--blue,#2541d6);color:#fff;border-color:transparent}
+#pubplay{margin:8px 0 12px;width:100%}#pubplay[hidden]{display:none}
+#gfilt{flex-wrap:wrap}
+#gfilt{display:flex;flex-wrap:wrap;gap:6px}#gfilt button{flex:0 0 auto;width:auto}

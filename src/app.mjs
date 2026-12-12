@@ -249,7 +249,7 @@ function renderRecap(){
  $('#rc-act').hidden=lk;
 }
 /** Mes autres ligues qui jouent le même événement officiel (Miss France) : ligue générale + ligues privées. */
-const otherLeagues=ev=>ev?.global&&me&&!S.demo?[...(me.public?[me.public.id]:[]),...(me.leagues||[]).map(l=>l.id)].filter((id,i,a)=>id!==S.lid&&a.indexOf(id)===i):[];
+const otherLeagues=ev=>ev?.global&&me&&!S.demo?[...(me.pubs?.length?me.pubs:me.public?[me.public.id]:[]),...(me.leagues||[]).map(l=>l.id)].filter((id,i,a)=>id!==S.lid&&a.indexOf(id)===i):[];
 const ALLK='couronnes.allpick',allOn=()=>store.get(ALLK)!=='0';
 function renderAll(box,ev){const o=otherLeagues(ev);box.hidden=!o.length;if(!o.length)return;box.querySelector('.allin').checked=allOn();box.querySelector('.alln').textContent=o.length===1?'mon autre ligue':'mes '+o.length+' autres ligues';}
 /** Message après un enregistrement « toutes mes ligues » (la recopie est faite par le serveur). */
@@ -655,14 +655,28 @@ function authTab(t){for(const k of ['signup','login']){$('#'+k).hidden=k!==t;$('
 function setSession(t){session=t;store.set(KEY,t||null);}
 /* Onglet Général de l'accueil : le classement de tous les pseudos, filtré par règle, ou par une de mes ligues. */
 function renderGFilt(){
- if(!me)return;const pubs=me.public?[{id:me.public.id}]:[];if(!S.gsel||![...pubs,...me.leagues].some(x=>x.id===S.gsel))S.gsel=pubs[0]?.id||me.leagues[0]?.id||'';
- $('#gfilt').innerHTML=pubs.map(p=>'<button type="button" role="tab" data-gsel="'+esc(p.id)+'" aria-selected="'+(p.id===S.gsel)+'">🌍 Ligue générale</button>').join('')+me.leagues.map(l=>'<button type="button" role="tab" data-gsel="'+esc(l.id)+'" aria-selected="'+(l.id===S.gsel)+'">🏆 '+esc(l.name)+'</button>').join('');
+ if(!me)return;const pubs=(me.publics||[]).map(p=>({id:p.id,t:p.bareme==='express'?'⚡ Général · Règle 2':'🔴 Général · Règle 1'}));
+ if(!S.gsel||!['*',...pubs.map(p=>p.id),...me.leagues.map(l=>l.id)].includes(S.gsel))S.gsel='*';
+ $('#gfilt').innerHTML='<button type="button" role="tab" data-gsel="*" aria-selected="'+(S.gsel==='*')+'">🏅 Tous les paris</button>'+pubs.map(p=>'<button type="button" role="tab" data-gsel="'+esc(p.id)+'" aria-selected="'+(p.id===S.gsel)+'">'+p.t+'</button>').join('')+me.leagues.map(l=>'<button type="button" role="tab" data-gsel="'+esc(l.id)+'" aria-selected="'+(l.id===S.gsel)+'">🏆 '+esc(l.name)+'</button>').join('');
 }
+/** Classement de tous les paris : meilleur score de chaque joueur sur toutes ses parties, ou cumul. */
+async function loadRanking(job){
+ const d=await call('GET','ranking');if(job!==S.gjob)return;const sum=S.gmode==='sum',rows=sum?d.sum:d.best,f=sum?'sum':'best';
+ const g=$('#grx');g.dataset.k='*';g.innerHTML='<div class="gmode"><button type="button" class="pill" data-gmode="best" aria-pressed="'+!sum+'">🥇 Meilleur score</button><button type="button" class="pill" data-gmode="sum" aria-pressed="'+sum+'">➕ Cumul</button></div><p class="rhelp">'+(sum?'Le total des points de <b>tous tes paris</b> : plus tu joues de parties (ligues, Règle 1 et Règle 2), plus tu cumules.':'Ta <b>meilleure partie</b> compte : si tu fais 48 dans une ligue, c’est 48 qui s’affiche ici.')+'</p>';
+ $('#pubplay').hidden=true;
+ $('#gsub').textContent=d.players?d.players+' joueur'+(d.players>1?'s':'')+' avec au moins un prono'+(d.res?'':' · les points arrivent avec les premiers résultats'):'Personne n’a encore de prono.';
+ const all=rows.some(x=>x.me)||!d.me?rows:[...rows,{...d.me,me:true}];
+ $('#gboard').classList.toggle('nores',!d.res);
+ $('#gboard').innerHTML=all.map(x=>'<li class="row'+(x.me?' me':'')+'"><div class="top"><span class="rk">'+(sum?x.rs:x.rb)+'</span>'+av(x.nick,x.nick)+'<div><div class="nm">'+esc(x.nick)+(x.me?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+x.n+' pari'+(x.n>1?'s':'')+(sum?' · meilleur '+x.best+' pts':' · cumul '+x.sum+' pts')+'</div></div><span class="pts">'+x[f]+'<small>pts</small></span></div></li>').join('');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gmode]');if(!b)return;S.gmode=b.dataset.gmode;loadGBoard();});
 async function loadGBoard(){
  if(!me||S.htab!=='open')return;renderGFilt();const id=S.gsel;if(!id)return;const job=++S.gjob;
- const pub=me.public?.id===id;
+ if(id==='*'){try{await loadRanking(job);}catch(e){if(job===S.gjob)$('#gsub').textContent=e.message;}return;}
+ const pub=(me.publics||[]).some(p=>p.id===id);
+ {const pp=$('#pubplay');pp.hidden=!pub;pp.dataset.pubid=id;}
  try{const d=await call('GET','state',{league:id});if(job!==S.gjob)return;
-  const r=d.events.find(x=>x.global)||d.events[0],rows0=(r&&d.boards[r.id])||[],rows=pub?rows0.filter(x=>x.ready):rows0;
+  const r=d.events.find(x=>x.global)||d.events[0],rows0=(r&&d.boards[r.id])||[],rows=pub?rows0.filter(x=>x.ready):rows0;S.gsDone=true;
   const res=rows.some(x=>x.pts>0);
   const rl=BAR[d.league?.bareme]?.name;{const g=$('#grx');if(g.dataset.k!==(d.league?.bareme||'')){g.dataset.k=d.league?.bareme||'';g.innerHTML=ruleX(d.league?.bareme,{mini:true});}}$('#gsub').textContent=pub?(rows.length>=100?'Les 100 premiers sur '+d.players+' joueurs de la ligue générale'+(rl?' · règle '+rl:''):rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono dans la ligue générale'+(rl?' · règle '+rl:''):'Personne n’a encore de prono dans la ligue générale.'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue'+(rl?' · règle '+rl:'');
   $('#gboard').classList.toggle('nores',!res);

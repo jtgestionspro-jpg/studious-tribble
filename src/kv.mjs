@@ -81,6 +81,7 @@ export function kvStore(kv){
   async accountBySession(h){const s=(await get('S/'+h))?.data;return s?(await get('A/'+s.emailkey))?.data??null:null;},
   async addSession(h,account,now){const x=(await get('X/'+account))?.data;if(!x)return;await set('S/'+h,{account,emailkey:x.emailkey,created:now});await index(account,y=>{y.sessions=[h,...y.sessions].slice(0,30);});},
   async deleteSession(h){await del('S/'+h);},
+  async eventEntries(ev){const out=[];for(const k of (await kv.list('L/')).slice(0,2000)){const d=(await kv.get(k))?.data;if(!d?.league)continue;const by=new Map(d.members.map(m=>[m.id,m]));for(const [key,v] of Object.entries(d.entries||{})){const [mid,e]=key.split('|');const m=by.get(mid);if(e!==ev||!m?.account)continue;out.push({data:v.data,account:m.account,league:d.league.id||k.slice(2),mnick:m.nick,bareme:d.league.bareme??null,nick:m.nick});}}return out;},
   async metaKeys(p){return (await kv.list('M/'+p)).map(k=>k.slice(2));},
   async getMeta(k){return (await get('M/'+k))?.data??null;},
   async setMeta(k,v){if(v==null)await del('M/'+k);else await set('M/'+k,v);},
