@@ -12,8 +12,8 @@ const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;retu
 const av=(name,key)=>'<span class="av" style="background:'+hue(key||name)+'">'+esc(ini(String(name||'').replace(/^Miss /,'')))+'</span>';
 const pad=n=>String(n).padStart(2,'0');
 const toLocal=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());};
-const fmtDate=ms=>new Date(ms).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
-const fmtShort=ms=>new Date(ms).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const fmtDate=ms=>new Date(ms).toLocaleString('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+const fmtShort=ms=>new Date(ms).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 // Session du compte sur cet appareil. Les places de l'ancienne version (sans compte) sont rattachées à la connexion.
 const KEY='couronnes.session.v1',OLD='couronnes.rooms.2027',LAST='couronnes.last';
 const store={get:k=>{try{return localStorage.getItem(k);}catch{return null;}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}};
@@ -113,7 +113,7 @@ function renderSwitch(){
  $('#lswitch').innerHTML=l.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===S.lid?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
 const clock2=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+pad(m):m)+':'+pad(x);};
-const hhmm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}).replace(':',' h ');
+const hhmm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'}).replace(':',' h ');
 /** Chrono des choix : visible dans les 6 dernières heures, à la seconde près. */
 function renderChrono(){
  const ev=E(),box=$('#chrono');if(!box)return;
@@ -382,7 +382,7 @@ function renderRules(){
 /* ---------- Salon ---------- */
 const seenKey=()=>'couronnes.seen.'+S.lid;
 const dayOf=ms=>{const d=new Date(ms),t=new Date(now());const k=x=>x.toDateString();if(k(d)===k(t))return 'Aujourd’hui';t.setDate(t.getDate()-1);if(k(d)===k(t))return 'Hier';return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});};
-const hm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const hm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit'});
 /** Pastille du nombre de messages non lus, sur l'onglet Chat. */
 function renderUnread(){
  const posts=S.data?.posts||[],b=$('#unread');
@@ -691,11 +691,11 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-gsel]');if
 /* Onglet Rejoindre : l'annuaire des ligues (générale, ouvertes, privées). */
 async function loadDir(){
  if(!me)return;try{const d=await call('GET','leagues');const R=k=>{const i=Object.keys(BAR).indexOf(k);return i<0?'':'Règle '+(i+1)+' · '+BAR[k].name;};
-  const card=(l,ic,tag,btn)=>'<div class="dlw"><div class="dl"><div><b>'+ic+' '+esc(l.name)+'</b><small>'+tag+' · '+l.players+' joueur'+(l.players>1?'s':'')+'</small></div>'+btn+'</div>'+ruleX(l.rule,{mini:true})+'</div>';
-  const g=d.general;
-  $('#dir').innerHTML=card(g,'🌍','Ouverte à tous',g.mine?'<button type="button" class="btn ghost sm" data-league="'+esc(g.id)+'">Entrer</button>':'<button type="button" class="btn sm" data-league="'+esc(g.id)+'">Rejoindre</button>')
-   +d.leagues.filter(l=>l.open).map(l=>card(l,'🔓','Ouverte',l.mine?'<button type="button" class="btn ghost sm" data-league="'+esc(l.id)+'">Entrer</button>':'<button type="button" class="btn sm" data-joincode="'+esc(l.code)+'">Rejoindre</button>')).join('')
-   +d.leagues.filter(l=>!l.open).map(l=>card(l,'🔒','Privée',l.mine?'<button type="button" class="btn ghost sm" data-league="'+esc(l.id)+'">Entrer</button>':'<span class="mute dlock">Code requis</span>')).join('');
+  const go=l=>'<button type="button" class="btn ghost sm" data-league="'+esc(l.id)+'">Entrer ›</button>';
+  const row=(l,ic,tag,btn)=>'<li class="row'+(l.mine?' lmine':'')+'"><div class="top"><span class="rk">'+ic+'</span><div><div class="nm">'+esc(l.name)+'</div><div class="sub">'+tag+' · '+l.players+' joueur'+(l.players>1?'s':'')+(l.mine?' · <b class="lin">✓ tu y es</b>':'')+'</div></div>'+btn+'</div></li>';
+  const g=d.general,L=[...d.leagues].sort((a,b)=>(b.mine-a.mine)||(b.players-a.players)||a.name.localeCompare(b.name));
+  $('#dir').innerHTML='<ol class="lb gboard ldir">'+row(g,'🌍','Ouverte à tous',g.mine?go(g):'<button type="button" class="btn sm" data-league="'+esc(g.id)+'">Rejoindre</button>')
+   +L.map(l=>row(l,l.open?'🔓':'🔒',l.open?'Ouverte':'Privée',l.mine?go(l):l.open?'<button type="button" class="btn sm" data-joincode="'+esc(l.code)+'">Rejoindre</button>':'<span class="mute dlock">Code requis</span>')).join('')+'</ol>';
  }catch(e){$('#dir').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-joincode]');if(!b)return;b.disabled=true;try{const x=await call('POST','join',{code:b.dataset.joincode});await loadMe();await enter(x.league);}catch(err){say(err.message,true);b.disabled=false;}});
@@ -1161,3 +1161,14 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('[data-kickno]')){S.kickAsk='';renderRuleBox();return;}
  const k=e.target.closest('[data-kick]');if(k){k.disabled=true;S.kickAsk='';await act('POST','kick',{member:k.dataset.kick},'Joueur retiré de la ligue.');}
 });
+
+/* Affichage clair / sombre au choix (sinon comme le téléphone). */
+function applyTheme(t){const r=document.documentElement;if(t)r.dataset.theme=t;else delete r.dataset.theme;
+ const dark=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;const b=$('#thbtn');if(b)b.textContent=dark?'☀️ Mode clair':'🌙 Mode sombre';
+ document.querySelectorAll('[data-theme-set]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.themeSet===(t||''))));}
+const thGet=()=>{try{return localStorage.getItem('qle-theme')||'';}catch{return '';}};
+const thSet=t=>{try{t?localStorage.setItem('qle-theme',t):localStorage.removeItem('qle-theme');}catch{}applyTheme(t);};
+applyTheme(thGet());
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>applyTheme(thGet()));
+$('#thbtn')?.addEventListener('click',()=>{const t=thGet(),dark=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;thSet(dark?'light':'dark');});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-theme-set]');if(b)thSet(b.dataset.themeSet);});

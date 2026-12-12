@@ -875,3 +875,17 @@ body.forum-open #gnav{z-index:80}
 /* V28 top 5 : compte à rebours */
 .secleft{display:inline-block;background:#fff4d6;color:#8a5a00;border-radius:8px;padding:1px 6px}
 .hmwarn{display:block;margin-top:8px;background:#fde8e8;color:#c0182b;border:1.5px solid #e9a3a9;border-radius:10px;padding:8px 10px;font-weight:700;font-size:.92em}
+/* V29 annuaire des ligues en liste, comme le classement */
+.ldir .row .top{align-items:center}.ldir .row .btn,.ldir .dlock{flex:none;margin-left:auto}
+.ldir .rk{font-size:1.05rem}.ldir .row.lmine{border-left:4px solid #22a55a}.ldir .lin{color:#22a55a}
+.ldir .row .top>div{min-width:0;flex:1}
+#enter .rule:has(input[name=rule]){display:none}
+.ldir .rk::after{content:none!important;display:none!important}.ldir .rk{width:auto;min-width:0}
+.ldir .row .nm{white-space:normal}
+.ldir .row .top{grid-template-columns:28px minmax(0,1fr) auto}.ldir .row{padding:10px 12px}
+.ldir .lin{white-space:nowrap}
+/* V30 bouton clair / sombre */
+.thbtn{margin-left:8px;vertical-align:middle;border:0;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.22);color:#fff;font:600 12px var(--fd,inherit);cursor:pointer}
+.thsel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 14px}.thsel b{width:100%;font-size:.95rem}
+.thsel button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 10px;font-weight:700;font-size:.85rem;cursor:pointer}
+.thsel button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
