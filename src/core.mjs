@@ -29,10 +29,27 @@ export const PUBLICS=[[GLOBAL,'potes'],['__pub_express__','express'],['__pub_esc
 const PUBRULE=Object.fromEntries(PUBLICS),isPub=id=>Object.hasOwn(PUBRULE,id);
 const PUBLIC_MAX=100000,PUBLIC_NAME='Qui l’emporte ? · la compétition publique',PUBLIC_TOP=100;
 
+/** Administrateur de l'appli toujours reconnu, même sans OWNER_EMAILS : empreinte SHA-256 de son e-mail (l'adresse n'est pas écrite dans le code). */
+const OWNER_HASHES=new Set(['69fb2cebef24ed83f3a7a1a2680efda152f0dca30b609fcdb6d32a27b1795a26','594714fdd1b395113fcbe42d4e6fb83f7a4e4ae2bf1d3d061b4b96971d6e96ac']);
+/** SHA-256 synchrone (texte UTF-8 → hex), pour comparer les e-mails aux empreintes. */
+export function sha256(str){
+ const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+ const b=[...new TextEncoder().encode(str)],l=b.length*8;b.push(0x80);while(b.length%64!==56)b.push(0);
+ for(let i=7;i>=0;i--)b.push(i>3?0:(l>>>(i*8))&255);
+ let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];const r=(x,n)=>(x>>>n)|(x<<(32-n)),w=new Array(64);
+ for(let o=0;o<b.length;o+=64){
+  for(let i=0;i<16;i++)w[i]=(b[o+4*i]<<24)|(b[o+4*i+1]<<16)|(b[o+4*i+2]<<8)|b[o+4*i+3];
+  for(let i=16;i<64;i++){const s0=r(w[i-15],7)^r(w[i-15],18)^(w[i-15]>>>3),s1=r(w[i-2],17)^r(w[i-2],19)^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)|0;}
+  let [a,c,d,e,f,g,h,k]=H;
+  for(let i=0;i<64;i++){const t1=(k+(r(f,6)^r(f,11)^r(f,25))+((f&g)^(~f&h))+K[i]+w[i])|0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&c)^(a&d)^(c&d)))|0;k=h;h=g;g=f;f=(e+t1)|0;e=d;d=c;c=a;a=(t1+t2)|0;}
+  H=H.map((x,i)=>(x+[a,c,d,e,f,g,h,k][i])|0);
+ }
+ return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
 /** opts.owners : e-mails des personnes qui gèrent le catalogue du site (variable OWNER_EMAILS). */
 export function createCore(store,clock=()=>Date.now(),opts={}){
  const owners=new Set((opts.owners||[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean));
- const isOwner=acc=>!!acc&&owners.has(acc.emailkey);
+ const isOwner=acc=>!!acc&&(owners.has(acc.emailkey)||OWNER_HASHES.has(sha256(acc.emailkey)));
  let seeded=false;
  /** Événements du catalogue, avec Miss France 2027 publié d'office. */
  async function globals(now){
@@ -51,8 +68,12 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
  }
  // Pseudo affiché dans la ligue : « Prénom N. », numéroté en cas de doublon.
  async function join(acc,league,role,max){
+  if(acc.nick){const p=acc.nick,names=[p,...Array.from({length:8},(_,i)=>p+' '+(i+2)),...Array.from({length:5},()=>p+' #'+hex(2).toUpperCase())];return tryNames(acc,league,role,max,names);}
   const base=acc.first+' '+acc.last[0].toLocaleUpperCase('fr')+'.';
   const full=(acc.first+' '+acc.last).slice(0,40),names=[base,...Array.from({length:8},(_,i)=>base+' '+(i+2)),full,...Array.from({length:60},(_,i)=>full+' '+(i+2)),...Array.from({length:5},()=>base+' #'+hex(2).toUpperCase())];
+  return tryNames(acc,league,role,max,names);
+ }
+ async function tryNames(acc,league,role,max,names){
   for(const nick0 of names){
    const nick=nick0,m={id:uuid(),league,account:acc.id,tokenhash:'acct:'+uuid(),nick,nickkey:nick.toLocaleLowerCase('fr'),role,created:clock()};
    if(role==='admin')return m;
@@ -105,12 +126,13 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    const now=clock();
    if(method==='GET'&&action==='health'){await store.league('');return {status:200,data:{status:'ok'}};}
    if(method==='POST'&&action==='signup'){
-    const email=normEmail(body.email),first=clean(body.first,40),last=clean(body.last,40),pw=typeof body.password==='string'?body.password:'';
+    const email=normEmail(body.email),first=clean(body.first,40),last=clean(body.last,40),nick=clean(body.nick,24),pw=typeof body.password==='string'?body.password:'';
     if(!email)throw fail(400,'Vérifie ton adresse e-mail.');
     if(!first||!last)throw fail(400,'Indique ton prénom et ton nom.');
+    if(body.nick!==undefined&&(!nick||nick.length<2))throw fail(400,'Choisis un pseudo d’au moins 2 caractères.');
     if(pw.length<8||pw.length>200)throw fail(400,'Choisis un mot de passe d’au moins 8 caractères.');
     if(body.terms!==true)throw fail(400,'Accepte les conditions pour créer ton compte.');
-    const salt=hex(16),acc={id:uuid(),email,emailkey:email.toLowerCase(),first,last,pwhash:await pbkdf(pw,salt),salt,optin:body.optin===true?1:0,terms_at:now,created:now};
+    const salt=hex(16),acc={id:uuid(),email,emailkey:email.toLowerCase(),first,last,nick:nick||null,pwhash:await pbkdf(pw,salt),salt,optin:body.optin===true?1:0,terms_at:now,created:now};
     if(!await store.createAccount(acc))throw fail(409,'Un compte existe déjà avec cet e-mail : connecte-toi.');
     // Le nouveau compte entre tout de suite dans la compétition publique (Miss France 2027 en tête).
     try{await globals(now);await join(acc,GLOBAL,'player',PUBLIC_MAX);}catch(e){console.error(e);}
@@ -129,13 +151,15 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    if(method==='GET'&&action==='users'){
     if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
     const rows=await store.exportAccounts();
-    return {status:200,data:{now,users:rows.map(r=>({email:r.email,first:r.first,last:r.last,optin:!!r.optin,created:Number(r.created),leagues:Number(r.leagues)})).sort((a,b)=>b.created-a.created)}};
+    return {status:200,data:{now,users:rows.map(r=>({email:r.email,first:r.first,last:r.last,nick:r.nick||'',optin:!!r.optin,created:Number(r.created),leagues:Number(r.leagues)})).sort((a,b)=>b.created-a.created)}};
    }
-   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>!isPub(l.id)).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id;return {...l,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:PUBLIC_NAME},publics:PUBLICS.map(([id,b],i)=>({id,rule:i+1,bareme:b,name:BAR[b].name})),custom:!!opts.customEvents||isOwner(acc)}};
+   if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,nick:acc.nick||'',optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>!isPub(l.id)).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id;return {...l,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:PUBLIC_NAME},publics:PUBLICS.map(([id,b],i)=>({id,rule:i+1,bareme:b,name:BAR[b].name})),custom:!!opts.customEvents||isOwner(acc)}};
    if(method==='POST'&&action==='account'){
     const first=body.first===undefined?acc.first:clean(body.first,40),last=body.last===undefined?acc.last:clean(body.last,40);
+    const nick=body.nick===undefined?acc.nick||null:clean(body.nick,24)||null;
     if(!first||!last)throw fail(400,'Indique ton prénom et ton nom.');
-    await store.updateAccount(acc.id,{first,last,optin:body.optin===undefined?acc.optin:body.optin===true?1:0});
+    if(nick&&nick.length<2)throw fail(400,'Choisis un pseudo d’au moins 2 caractères.');
+    await store.updateAccount(acc.id,{first,last,nick,optin:body.optin===undefined?acc.optin:body.optin===true?1:0});
     return {status:200,data:{saved:true}};
    }
    if(method==='DELETE'&&action==='account'){

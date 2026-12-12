@@ -47,6 +47,7 @@
           <label>Prénom<input id="su-first" required maxlength="40" autocomplete="given-name"></label>
           <label>Nom<input id="su-last" required maxlength="40" autocomplete="family-name"></label>
         </div>
+        <label>Ton pseudo <small class="mute">(affiché dans les ligues et le forum, gardé chaque année)</small><span class="nickrow"><input id="su-nick" required minlength="2" maxlength="24" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Ex. Jimmy T."><button type="button" class="btn ghost sm" id="su-dice" aria-label="Proposer un autre pseudo">🎲</button></span></label>
         <label>E-mail<input id="su-email" type="email" required maxlength="120" autocomplete="email" inputmode="email"></label>
         <label>Mot de passe<input id="su-pw" type="password" required minlength="8" maxlength="200" autocomplete="new-password" placeholder="8 caractères minimum"></label>
         <label class="chk"><input type="checkbox" id="su-terms" required><span>J’accepte que mon prénom, mon nom et mon e-mail soient conservés pour gérer mon compte et mes ligues.</span></label>
@@ -62,9 +63,10 @@
       </form>
     </div>
     <div class="panel" id="home" hidden>
-      <details class="acct settings" id="settings" hidden>
-        <summary>⚙️ Paramètres de l’appli</summary>
+      <section class="adminhome hpane" data-pane="admin" id="settings" hidden>
+        <div class="ah"><i>👑</i><div><b>Administrateur</b><small>Toi seul vois ce menu, avec ton e-mail.</small></div></div>
         <button type="button" class="big admin slim" data-public="admin" id="ownercard"><i>👑</i><small>Toi seul vois cette carte</small><b>Résultats officiels</b><span>Les 12, les 5, le classement et l’heure de clôture : une saisie pour toutes les ligues.</span><em>Saisir les résultats →</em></button>
+        <details class="acct"><summary>👥 Joueurs inscrits, stats et export</summary>
       <section class="ownerbox" id="ownerbox">
         <h3 class="dh">👥 Les joueurs inscrits</h3>
         <div class="ostats" id="ostats"></div>
@@ -72,19 +74,19 @@
         <div class="otable" id="ousers"></div>
         <div class="acts"><button class="btn ghost sm" type="button" id="orefresh">Actualiser</button><button class="btn ghost sm" type="button" id="ocsv">Télécharger la liste (CSV)</button></div>
       </section>
-      </details>
-      <div class="evhead"><small>1er événement sur Qui l’emporte ?</small><b>👑 Miss France 2027</b><span>Samedi 12 décembre · 21 h 10 · TF1</span></div>
-      <div id="myleagues"></div>
-      <div class="step">
-      <h3 class="dh">Rejoindre une ligue</h3>
-      <p class="mute">Un ami t’a envoyé un code ? Entre-le ici.</p>
-      <form id="joinf" class="row2">
-        <label>Code d’invitation<input id="code" required maxlength="18" placeholder="Code à 12 caractères" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-        <button class="btn alt" id="join" type="submit">Rejoindre la ligue</button>
-      </form>
+        </details>
+      </section>
+      <div class="evhead"><b>👑 Miss France 2027</b><span>Ce soir · 21 h 10 · TF1</span></div>
+      <div class="tiles" role="tablist" aria-label="Mes ligues">
+        <button type="button" role="tab" data-htab="mine"><i>🏆</i><b>Mes ligues</b><em id="t-mine" hidden></em></button>
+        <button type="button" role="tab" data-htab="create"><i>➕</i><b>Créer</b></button>
+        <button type="button" role="tab" data-htab="join"><i>🔑</i><b>Rejoindre</b></button>
+        <button type="button" role="tab" data-htab="open"><i>🌍</i><b>Général</b></button>
+        <button type="button" role="tab" data-htab="rules"><i>📜</i><b>Règles</b></button>
+        <button type="button" role="tab" data-htab="admin" id="t-admin" hidden><i>👑</i><b>Admin</b></button>
       </div>
-      <div class="step">
-      <h3 class="dh">Créer une ligue</h3>
+      <div class="hpane" data-pane="mine"><div id="myleagues"></div></div>
+      <div class="hpane" data-pane="create" hidden>
       <form id="enter">
         <label>Nom de la nouvelle ligue<input id="roomName" required minlength="3" maxlength="55" placeholder="Ex. Le salon des pronos"></label>
         <fieldset class="rules"><legend>Choisis ta règle du jeu</legend>
@@ -96,17 +98,26 @@
         <button class="btn big3" type="submit">Créer ma ligue</button>
       </form>
       </div>
-      <div class="step">
-      <h3 class="dh">🌍 Ligues ouvertes à tous</h3>
-      <p class="mute">Joue contre tous les joueurs de l’appli. Un classement par règle.</p>
+      <div class="hpane" data-pane="join" hidden>
+      <form id="joinf" class="row2">
+        <label>Code d’invitation<input id="code" required maxlength="18" placeholder="Code à 12 caractères" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <button class="btn alt" id="join" type="submit">Rejoindre la ligue</button>
+      </form>
+      </div>
+      <div class="hpane" data-pane="open" hidden>
+      <h3 class="dh">🌍 Miss France 2027 · Classement général</h3>
+      <p class="mute">Tous les joueurs de l’appli, sans invitation. Choisis la règle avec laquelle tu veux jouer : un classement général par règle.</p>
       <div class="pubr pubr2" id="pubr"></div>
       </div>
+      <div class="hpane" data-pane="rules" hidden><h3 class="dh">📜 Les règles du jeu</h3><p class="mute">Chaque ligue choisit sa règle à la création. Le classement général existe pour chacune.</p><div id="hrules"></div></div>
       <button type="button" class="btn ghost" data-shareapp>📣 Inviter des amis sur l’appli</button>
-      <details class="acct">
-        <summary>Mon compte</summary>
+      <details class="acct acctpill" id="acctbox">
+        <summary>👤 Mon compte</summary>
+        <div class="acctin">
         <form id="acctf">
           <p class="note" id="acct-mail"></p>
           <div class="two"><label>Prénom<input id="ac-first" required maxlength="40" autocomplete="given-name"></label><label>Nom<input id="ac-last" required maxlength="40" autocomplete="family-name"></label></div>
+          <label>Pseudo<input id="ac-nick" minlength="2" maxlength="24" autocomplete="nickname" spellcheck="false"></label>
           <label class="chk"><input type="checkbox" id="ac-optin"><span>Recevoir les nouveaux événements par e-mail</span></label>
           <div class="acts"><button class="btn sm" type="submit">Enregistrer</button><button class="btn ghost sm" type="button" id="mydata">Télécharger mes données</button><button class="btn ghost sm" type="button" id="logout">Me déconnecter</button></div>
         </form>
@@ -114,9 +125,11 @@
           <label>Supprimer mon compte, mes pronos et mes messages<input id="del-pw" type="password" required maxlength="200" autocomplete="current-password" placeholder="Ton mot de passe pour confirmer"></label>
           <button class="btn ghost sm danger" type="submit">Supprimer définitivement</button>
         </form>
+        </div>
       </details>
     </div>
   </div>
+  <button type="button" class="chatfab homefab" id="homefab" hidden aria-label="Ouvrir le forum général">💬 Forum</button>
   <div id="landing" hidden>
     <div class="marq" aria-hidden="true" hidden>
       <div class="mrow"><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span><span>👑 Miss France</span><span>🎤 Star Academy</span><span>🎬 César</span><span>⚽ Ligue des champions</span><span>🎵 Eurovision</span><span>🏆 Ballon d’Or</span><span>🌴 Koh-Lanta</span><span>🎶 Victoires de la musique</span></div>
@@ -238,7 +251,7 @@
 
 <section id="v-salon" hidden>
   <button type="button" class="chclose" id="chclose" aria-label="Fermer le forum">✕ Fermer</button>
-  <div class="chsw" id="chsw" role="tablist" aria-label="Quel forum"><button type="button" role="tab" data-chat="league" aria-selected="true">💬 Forum de ma ligue</button><button type="button" role="tab" data-chat="forum" aria-selected="false">🌍 Forum général</button></div>
+  <div class="chsw" id="chsw" role="tablist" aria-label="Quel forum"><button type="button" role="tab" data-chat="league" aria-selected="true">💬 Ma ligue</button><button type="button" role="tab" data-chat="forum" aria-selected="false">🌍 Général</button></div>
   <div class="chat">
     <div class="chat-h"><div><b id="chat-title">Le chat de la ligue</b><span class="mute" id="chat-sub">Visible seulement par les membres</span></div><span class="live" aria-hidden="true">EN DIRECT</span></div>
     <div class="chat-l" id="posts" role="log" aria-live="polite" aria-label="Messages de la ligue"></div>

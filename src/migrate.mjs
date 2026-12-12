@@ -7,7 +7,7 @@ export async function kvToSql(kv,db){
  const accounts=new Set();
  for(const k of await kv.list('A/')){
   const a=(await kv.get(k))?.data;if(!a?.id)continue;accounts.add(a.id);
-  await st('INSERT OR IGNORE INTO accounts(id,email,emailkey,first,last,pwhash,salt,optin,terms_at,created) VALUES(?,?,?,?,?,?,?,?,?,?)',a.id,a.email,a.emailkey,a.first,a.last,a.pwhash,a.salt,a.optin?1:0,a.terms_at??a.created,a.created).run();n.accounts++;
+  await st('INSERT OR IGNORE INTO accounts(id,email,emailkey,first,last,pwhash,salt,optin,terms_at,created,nick) VALUES(?,?,?,?,?,?,?,?,?,?,?)',a.id,a.email,a.emailkey,a.first,a.last,a.pwhash,a.salt,a.optin?1:0,a.terms_at??a.created,a.created,a.nick||null).run();n.accounts++;
  }
  for(const k of await kv.list('S/')){
   const s=(await kv.get(k))?.data;if(!s||!accounts.has(s.account))continue;

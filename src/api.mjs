@@ -36,19 +36,19 @@ export function sqlStore(db){
   memberOf:(account,league)=>one('SELECT id,league,nick,role FROM members WHERE account=? AND league=?',account,league),
   leaguesOf:account=>all('SELECT l.id,l.name,m.role,m.nick FROM members m JOIN leagues l ON l.id=m.league WHERE m.account=? ORDER BY m.created DESC LIMIT 50',account),
   async claimMember(id,account,league){return !!await run('UPDATE members SET account=? WHERE id=? AND account IS NULL AND NOT EXISTS(SELECT 1 FROM members WHERE league=? AND account=?)',account,id,league,account);},
-  async createAccount(a){return !!await run('INSERT OR IGNORE INTO accounts(id,email,emailkey,first,last,pwhash,salt,optin,terms_at,created) VALUES(?,?,?,?,?,?,?,?,?,?)',a.id,a.email,a.emailkey,a.first,a.last,a.pwhash,a.salt,a.optin,a.terms_at,a.created);},
+  async createAccount(a){return !!await run('INSERT OR IGNORE INTO accounts(id,email,emailkey,first,last,pwhash,salt,optin,terms_at,created,nick) VALUES(?,?,?,?,?,?,?,?,?,?,?)',a.id,a.email,a.emailkey,a.first,a.last,a.pwhash,a.salt,a.optin,a.terms_at,a.created,a.nick||null);},
   accountByEmail:key=>one('SELECT * FROM accounts WHERE emailkey=?',key),
   accountBySession:h=>one('SELECT a.* FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.tokenhash=?',h),
   async addSession(h,account,now){await run('INSERT INTO sessions(tokenhash,account,created) VALUES(?,?,?)',h,account,now);},
   async deleteSession(h){await run('DELETE FROM sessions WHERE tokenhash=?',h);},
   async promoteOldest(league,account){await run("UPDATE members SET role='admin' WHERE id=(SELECT id FROM members WHERE league=? AND (account IS NULL OR account<>?) ORDER BY created,rowid LIMIT 1) AND NOT EXISTS(SELECT 1 FROM members WHERE league=? AND role='admin' AND (account IS NULL OR account<>?))",league,account,league,account);},
-  async updateAccount(id,x){await run('UPDATE accounts SET first=?,last=?,optin=? WHERE id=?',x.first,x.last,x.optin,id);},
+  async updateAccount(id,x){await run('UPDATE accounts SET first=?,last=?,optin=?,nick=? WHERE id=?',x.first,x.last,x.optin,x.nick??null,id);},
   async deleteAccount(id){
    const mem='(SELECT id FROM members WHERE account=?)';
    await db.batch([st('DELETE FROM posts WHERE member IN '+mem,id),st('DELETE FROM votes WHERE member IN '+mem,id),st('DELETE FROM entries WHERE member IN '+mem,id),
     st('DELETE FROM members WHERE account=?',id),st('DELETE FROM sessions WHERE account=?',id),st('DELETE FROM accounts WHERE id=?',id)]);
   },
-  exportAccounts:()=>all('SELECT a.email,a.first,a.last,a.optin,a.created,(SELECT COUNT(*) FROM members m WHERE m.account=a.id) AS leagues FROM accounts a ORDER BY a.created'),
+  exportAccounts:()=>all('SELECT a.email,a.first,a.last,a.nick,a.optin,a.created,(SELECT COUNT(*) FROM members m WHERE m.account=a.id) AS leagues FROM accounts a ORDER BY a.created'),
   members:league=>all('SELECT id,nick,role,created FROM members WHERE league=? ORDER BY created LIMIT 60',league),
   async events(league){return (await all('SELECT * FROM league_events WHERE league=? ORDER BY pos',league)).map(evRow);},
   async event(league,id){return evRow(await one('SELECT * FROM league_events WHERE league=? AND id=?',league,id));},
