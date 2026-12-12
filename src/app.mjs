@@ -329,9 +329,9 @@ const RULEX={
   ['Tour 2 · Dès l’annonce des 12, jusqu’à l’annonce des 5 finalistes','Le tour s’ouvre tout seul dans Mon prono. Classe 5 finalistes dans l’ordre (Miss France, puis 1re à 4e dauphine) parmi les 12 vraies qualifiées. Modifiable jusqu’à la fermeture. → 2 pts par finaliste trouvée si elle était dans tes 12 du tour 1, 1 pt sinon.'],
   ['Résultats · l’admin saisit le classement final','10 pts pour la bonne Miss France, 5 pour la 1re dauphine, 3 pour la 2e, 2 pour la 3e, 1 pour la 4e (place exacte seulement). Bonus fidélité : +1 par finaliste qui était déjà dans tes 12.'],
   ['Exemple','9 bonnes qualifiées (9 pts) + 4 finalistes trouvées dont 3 déjà dans tes 12 (2+2+2+1 = 7 pts) + Miss France et 2e dauphine bien placées (10+3 = 13 pts) + fidélité 3 pts = 32 pts.']]},
- express:{icon:'⚡',head:()=>'Un seul tour, tout avant 21 h 10, puis clôture totale',max:37,steps:()=>[
-  ['Tour unique · Jusqu’à 21 h 10 (début de l’émission)','Choisis tes 12 qualifiées et ton top 5 dans l’ordre. Modifiable autant de fois que tu veux jusqu’à 21 h 10.'],
-  ['21 h 10 · Clôture totale','Plus rien ne bouge, pas de 2e tour. Tu regardes l’émission et tu suis les points en direct.'],
+ express:{icon:'⚡',head:()=>'Un seul tour, tout avant 22 h, puis clôture totale',max:37,steps:()=>[
+  ['Tour unique · Jusqu’à 22 h','Choisis tes 12 qualifiées et ton top 5 dans l’ordre. L’émission commence à 21 h 10 : tu as le temps de regarder le défilé des Miss avant de te décider. Modifiable autant de fois que tu veux jusqu’à 22 h.'],
+  ['22 h · Clôture totale','Plus rien ne bouge, pas de 2e tour. Tu regardes l’émission et tu suis les points en direct.'],
   ['Résultats · l’admin saisit le classement final','1 pt par qualifiée trouvée, 3 pts par finaliste présente dans ton top 5 (peu importe la place), 10 pts si ta n° 1 est la bonne Miss France.'],
   ['Exemple','8 bonnes qualifiées (8 pts) + 3 finalistes dans ton top 5 (9 pts) + la bonne Miss France (10 pts) = 27 pts.']]},
  escalier:{icon:'🪜',head:()=>'Ancien barème expert',steps:()=>[['Le principe',BAR.escalier?.desc||'']]}};
@@ -519,7 +519,7 @@ function renderRuleBox(){
 function renderPath(ev){
  const box=$('#rulepath');if(!box)return;if(!ev||!isSel(ev)){box.innerHTML='';box.hidden=true;return;}box.hidden=false;
  const k=S.rp||'potes',r=ev.results,q=r.qual.length,f=r.fin.length,rk=r.rank.filter(Boolean).length,t=now(),ph=ev.phase;
- const t1=ph==='open'&&t<ev.lockAt,t2=ph==='second',exOpen=t<(MF.startAt||ev.lockAt)&&ph==='open';
+ const t1=ph==='open'&&t<ev.lockAt,t2=ph==='second',exOpen=t<Math.min(ev.lockAt,MF.expressAt||MF.startAt)&&ph==='open';
  const st=(ok,txt,cls)=>'<span class="rps '+(cls||(ok?'ok':'wait'))+'">'+txt+'</span>';
  const go=(lbl)=>'<button class="btn ghost sm" type="button" data-rpgo>'+lbl+'</button>';
  const step=(n,title,status,body,acts)=>'<li><div class="rpn">'+n+'</div><div class="rpc"><div class="rpt"><b>'+title+'</b>'+status+'</div>'+(body?'<p>'+body+'</p>':'')+(acts?'<div class="rpa">'+acts+'</div>':'')+'</div></li>';
@@ -531,7 +531,7 @@ function renderPath(ev){
   +res12
   +step('2','Tour 2 · Le top 5 des joueurs',t2?st(1,'Ouvert','live'):q===ev.n?st(1,'Fermé','off'):st(0,'S’ouvre avec les 12'),'S’ouvre tout seul quand les 12 sont saisies. Les joueurs classent 5 Miss parmi les 12 et peuvent rechanger jusqu’à ce que tu le fermes.',q===ev.n?(t2?'<button class="btn ghost sm danger" type="button" data-rpph="show2" data-sec="1">Fermer le tour 2</button>':'<button class="btn ghost sm" type="button" data-rpph="second" data-sec="0">↺ Rouvrir le tour 2</button>'):'')
   +res5+resR;
- else body=step('1','Pronos Express',exOpen?st(1,'Ouverts jusqu’à 21 h 10','live'):st(1,'Fermés depuis 21 h 10','off'),'Les 12 et le top 5 des joueurs, tout avant 21 h 10. Pas de 2e tour : rien à faire pendant le direct. Les points Express se calculent avec les résultats saisis, même à la fin de l’émission.','')
+ else body=step('1','Pronos Express',exOpen?st(1,'Ouverts jusqu’à 22 h','live'):st(1,'Fermés depuis 22 h','off'),'Les 12 et le top 5 des joueurs, tout avant 22 h. Pas de 2e tour : rien à faire pendant le direct. Les points Express se calculent avec les résultats saisis, même à la fin de l’émission.','')
   +res12+res5+resR;
  box.innerHTML='<div class="rpsw"><button type="button" data-rp="potes" aria-pressed="'+(k==='potes')+'">🔴 Règle 1 · En live</button><button type="button" data-rp="express" aria-pressed="'+(k==='express')+'">⚡ Règle 2 · Express</button></div>'
   +'<p class="mute rpnote">'+(k==='potes'?'Le parcours de la soirée pour les ligues en Règle 1.':'Le parcours de la soirée pour les ligues Express.')+' Les résultats que tu saisis (12, 5, classement) comptent pour les 2 règles en même temps.</p><ol class="rpl">'+body+'</ol>';
