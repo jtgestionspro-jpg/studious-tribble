@@ -62,6 +62,9 @@ export function sqlStore(db){
    if(rev===null)return !!await run('INSERT OR IGNORE INTO league_events(id,league,ref,def,bareme,lock_at,phase,results,rev,pos,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)',e.id,e.league,...v,e.pos,e.created);
    return !!await run('UPDATE league_events SET ref=?,def=?,bareme=?,lock_at=?,phase=?,results=?,rev=? WHERE id=? AND league=? AND rev=?',...v,e.id,e.league,rev);
   },
+  async getMeta(k){return parse((await one('SELECT value FROM meta WHERE key=?',k))?.value,null);},
+  async setMeta(k,v){if(v==null)await run('DELETE FROM meta WHERE key=?',k);else await run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',k,JSON.stringify(v));},
+  async setPassword(id,pwhash,salt){await db.batch([st('UPDATE accounts SET pwhash=?,salt=? WHERE id=?',pwhash,salt,id),st('DELETE FROM sessions WHERE account=?',id)]);},
   async removeMember(league,id){await run('DELETE FROM entries WHERE member=?',id);await run('DELETE FROM votes WHERE member=?',id);await run('DELETE FROM posts WHERE member=? AND league=?',id,league);return !!await run('DELETE FROM members WHERE id=? AND league=?',id,league);},
   async deleteEvent(league,id){await run('DELETE FROM league_events WHERE league=? AND id=?',league,id);},
   async entries(league){return (await all('SELECT e.member,e.event,e.data,e.updated FROM entries e JOIN members m ON m.id=e.member WHERE m.league=?',league)).map(r=>({...r,data:parse(r.data,null)}));},
@@ -94,9 +97,14 @@ async function owner(req,env,u,store){
  if(u.searchParams.get('format')==='json')return j({accounts:rows.map(r=>({...r,optin:!!r.optin}))});
  return new Response('\ufeff'+csv(rows),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="comptes-qui-l-emporte.csv"','cache-control':'no-store'}});
 }
-const ROUTES={'GET /api/health':'health','GET /api/state':'state','GET /api/chat':'chat','POST /api/signup':'signup','POST /api/login':'login','POST /api/logout':'logout',
+const ROUTES={'GET /api/health':'health','GET /api/state':'state','GET /api/chat':'chat','POST /api/signup':'signup','POST /api/login':'login','POST /api/forgot':'forgot','POST /api/reset':'reset','GET /api/admins':'admins','POST /api/admins':'admins','GET /api/resets':'resets','POST /api/resetlink':'resetlink','POST /api/logout':'logout',
  'GET /api/me':'me','GET /api/users':'users','GET /api/leagues':'leagues','POST /api/kick':'kick','POST /api/account':'account','DELETE /api/account':'account','POST /api/claim':'claim','POST /api/create':'create','POST /api/join':'join','POST /api/pick':'pick','POST /api/rules':'rules','POST /api/vote':'vote',
  'POST /api/event':'event','DELETE /api/event':'event','POST /api/results':'results','POST /api/post':'post','DELETE /api/post':'post'};
+/** Envoi d'e-mails par Brevo (gratuit, 300 par jour) si BREVO_API_KEY et MAIL_FROM sont réglés ; sinon rien n'est envoyé. */
+function mailer(env){
+ const key=env.BREVO_API_KEY,from=env.MAIL_FROM;if(!key||!from)return null;
+ return async(to,subject,text)=>{const r=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':key,'content-type':'application/json',accept:'application/json'},body:JSON.stringify({sender:{name:'Qui l’emporte ?',email:from},to:[{email:to}],subject,textContent:text})});if(!r.ok)console.error('E-mail non envoyé',r.status,await r.text().catch(()=>''));return r.ok;};
+}
 /** storeFor(env) choisit le stockage : D1 sur Cloudflare (par défaut), Netlify Blobs sur Netlify. */
 export function createAPI(clock=()=>Date.now(),storeFor=env=>env.DB?sqlStore(env.DB):null){
  return async function api(req,env){
@@ -109,7 +117,7 @@ export function createAPI(clock=()=>Date.now(),storeFor=env=>env.DB?sqlStore(env
    if(!action)throw fail(u.pathname.startsWith('/api/')&&Object.keys(ROUTES).some(k=>k.endsWith(' '+u.pathname))?405:404,'Action introuvable.');
    const b=m==='GET'?{league:u.searchParams.get('league')??undefined}:await body(req);
    const token=req.headers.get('authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]??'';
-   const out=await createCore(store,clock,{owners:String(env.OWNER_EMAILS||'').split(','),pubCache:true,customEvents:String(env.CUSTOM_EVENTS||'')==='1'})(m,action,b,token);
+   const out=await createCore(store,clock,{owners:String(env.OWNER_EMAILS||'').split(','),origin:u.origin,mail:mailer(env),pubCache:true,customEvents:String(env.CUSTOM_EVENTS||'')==='1'})(m,action,b,token);
    return j(out.data,out.status);
   }catch(e){if(e.status)return j({error:e.message},e.status);return j({error:'Le serveur n’a pas pu traiter la demande. Réessaie.'},500);}
  };

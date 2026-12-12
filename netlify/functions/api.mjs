@@ -22,6 +22,6 @@ async function start(){
 const api=createAPI(undefined,e=>e.PG?sqlStore(e.PG):kvStore(blobs()));
 export default async req=>{
  if(!pg){boot??=start().catch(e=>{boot=null;throw e;});try{pg=await boot;}catch(e){console.error('Base Supabase injoignable',e);return Response.json({error:'La base de données ne répond pas. Réessaie dans un instant.'},{status:503});}}
- return api(req,{PG:pg,OWNER_KEY:env('OWNER_KEY'),OWNER_EMAILS:env('OWNER_EMAILS'),CUSTOM_EVENTS:env('CUSTOM_EVENTS')});
+ return api(req,{PG:pg,OWNER_KEY:env('OWNER_KEY'),OWNER_EMAILS:env('OWNER_EMAILS'),CUSTOM_EVENTS:env('CUSTOM_EVENTS'),BREVO_API_KEY:env('BREVO_API_KEY'),MAIL_FROM:env('MAIL_FROM')});
 };
 export const config={path:'/api/*'};

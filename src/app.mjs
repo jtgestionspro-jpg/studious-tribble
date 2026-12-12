@@ -600,7 +600,7 @@ function confetti(){
 function goStep(n){S.step=n;renderPlay();window.scrollTo({top:$('#play').getBoundingClientRect().top+scrollY-12,behavior:'smooth'});}
 
 /* ---------- Compte, ligues et essai ---------- */
-function authTab(t){for(const k of ['signup','login']){$('#'+k).hidden=k!==t;$('#t-'+k).setAttribute('aria-selected',String(k===t));}}
+function authTab(t){for(const k of ['signup','login']){$('#'+k).hidden=k!==t;$('#t-'+k).setAttribute('aria-selected',String(k===t));}$('#forgot').hidden=true;$('#resetpw').hidden=true;$('#auth .tabs').hidden=false;}
 function setSession(t){session=t;store.set(KEY,t||null);}
 /* Onglet Général de l'accueil : le classement de tous les pseudos, filtré par règle, ou par une de mes ligues. */
 function renderGFilt(){
@@ -650,7 +650,7 @@ function renderLobby(){
  const a=me.account;
  $('#acct-mail').textContent='Connecté avec '+a.email;
  $('#pubr').innerHTML=(me.publics||[]).map(p=>'<button type="button" data-pubid="'+esc(p.id)+'"><b>Règle '+p.rule+'</b><span>'+esc(p.name)+'</span></button>').join('');
- $('#t-admin').hidden=!a.owner;if(!a.owner&&S.htab==='admin')S.htab='';$('#hrules').innerHTML=RULE_KEYS.map(k=>ruleX(k,{open:true})).join('');if(!$('#missl').innerHTML){$('#misslist').querySelector('summary b').textContent='👑 La liste des '+MF.cands.length+' Miss';$('#missl').innerHTML='<ol class="mlist">'+MF.cands.slice().sort((a,b)=>a[1].localeCompare(b[1],'fr')).map(c=>'<li><b>Miss '+esc(c[1])+'</b><span>'+esc(c[2])+(c[3]?' · '+esc(c[3]):'')+'</span></li>').join('')+'</ol>';}$('#homefab').hidden=!me.public;if(a.owner&&!S.users)loadUsers();
+ $('#t-admin').hidden=!a.owner;if(!a.owner&&S.htab==='admin')S.htab='';$('#hrules').innerHTML=RULE_KEYS.map(k=>ruleX(k,{open:true})).join('');if(!$('#missl').innerHTML){$('#misslist').querySelector('summary b').textContent='👑 La liste des '+MF.cands.length+' Miss';$('#missl').innerHTML='<ol class="mlist">'+MF.cands.slice().sort((a,b)=>a[1].localeCompare(b[1],'fr')).map(c=>'<li><b>Miss '+esc(c[1])+'</b><span>'+esc(c[2])+(c[3]?' · '+esc(c[3]):'')+'</span></li>').join('')+'</ol>';}$('#homefab').hidden=!me.public;if(a.owner&&!S.users){loadUsers();loadTeam();}
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-nick').value=a.nick||'';$('#ac-optin').checked=a.optin;}
  const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
@@ -902,6 +902,44 @@ fakeTick();setInterval(fakeTick,2200);
 setInterval(()=>{if(!S.data&&!me&&!$('#lobby').hidden)renderHead();},1000);
 document.addEventListener('click',e=>{if(e.target.closest('[data-demo]'))startDemo().catch(err=>say(err.message,true));});
 
+/* ---------- Mot de passe oublié ---------- */
+$('#forgot-open').addEventListener('click',()=>{$('#login').hidden=true;$('#forgot').hidden=false;$('#fg-done').hidden=true;$('#fg-email').value=$('#li-email').value.trim();$('#fg-email').focus();});
+$('#forgot-back').addEventListener('click',()=>authTab('login'));
+$('#forgot').addEventListener('submit',async e=>{e.preventDefault();
+ try{const x=await call('POST','forgot',{email:$('#fg-email').value.trim()});const d=$('#fg-done');d.hidden=false;
+  d.textContent=x.mail?'✅ C’est envoyé : si un compte existe avec cet e-mail, tu vas recevoir un lien (regarde aussi dans les courriers indésirables).':'✅ Demande enregistrée : l’organisateur va t’envoyer un lien par e-mail pour choisir un nouveau mot de passe.';}catch(err){say(err.message,true);}});
+const resetTok=location.hash.match(/^#reset=([0-9a-f]{64})$/)?.[1];
+if(resetTok)history.replaceState(null,'',location.pathname);
+$('#resetpw').addEventListener('submit',async e=>{e.preventDefault();
+ try{const x=await call('POST','reset',{token:resetTok,password:$('#rs-pw').value});$('#rs-pw').value='';await signedIn(x.token,'Mot de passe changé : te voilà connecté !');}catch(err){say(err.message,true);}});
+/** Lien « mailto » : ouvre l'appli e-mail du téléphone avec le message prêt. */
+const mailto=(to,sub,body)=>'mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body);
+const SITE=location.origin;
+async function loadTeam(){
+ try{const d=await call('GET','admins');
+  $('#admlist').innerHTML=(d.admins.map(a=>'<li><div class="olg"><b>'+esc(a.first+' '+a.last)+'</b><span>'+esc(a.email)+'</span></div>'+(d.main?'<button class="btn ghost sm" type="button" data-admrm="'+esc(a.email)+'">Retirer</button>':'')+'</li>').join(''))||'<li class="mute">Aucun autre administrateur pour l’instant.</li>';
+  S.mailOn=d.mail;
+  $('#rsinfo').textContent=d.mail?'Les liens partent tout seuls par e-mail. Tu peux aussi en créer un ici.':'Quand un joueur demande un nouveau mot de passe, il apparaît ici : crée le lien et envoie-le-lui par e-mail (ton appli e-mail s’ouvre avec le message prêt).';
+  const r=await call('GET','resets');const n=$('#rsn');n.hidden=!r.requests.length;n.textContent=r.requests.length;
+  $('#rslist').innerHTML=r.requests.map(x=>'<li><div class="olg"><b>'+esc(x.first+' '+x.last)+'</b><span>'+esc(x.email)+' · '+new Date(x.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'</span></div><button class="btn sm" type="button" data-rsmk="'+esc(x.email)+'">Créer le lien</button></li>').join('')||'<li class="mute">Aucune demande en attente.</li>';
+ }catch(e){$('#admmsg').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}
+}
+const admInvite=email=>mailto(email,'Rejoins l’équipe de « Qui l’emporte ? »','Salut !\n\nJe voudrais te mettre administrateur de « Qui l’emporte ? », notre jeu de pronos Miss France.\n\n1. Crée ton compte avec cette adresse e-mail ('+email+') : '+SITE+'\n2. Préviens-moi, je t’ajoute en administrateur.\n\nMerci !');
+$('#admadd').addEventListener('submit',async e=>{e.preventDefault();const email=$('#adm-email').value.trim(),m=$('#admmsg');
+ try{const x=await call('POST','admins',{email});$('#adm-email').value='';
+  m.innerHTML='<p class="okmsg">✅ '+esc(x.name)+' est administrateur.'+(x.mailed?' Un e-mail l’a prévenu.':'')+'</p>'+(x.mailed?'':'<a class="btn ghost sm" href="'+esc(mailto(email,'Tu es administrateur de « Qui l’emporte ? »','Salut !\n\nTu es maintenant administrateur de « Qui l’emporte ? ». Connecte-toi avec ton compte : l’onglet 👑 Admin apparaît en bas de l’écran.\n'+SITE))+'">✉️ Le prévenir par e-mail</a>');loadTeam();}
+ catch(err){if(err.status===404)m.innerHTML='<p class="mute">Pas encore de compte avec <b>'+esc(email)+'</b>. Envoie-lui l’invitation, puis ajoute-la quand son compte est créé.</p><a class="btn sm" href="'+esc(admInvite(email))+'">✉️ Envoyer l’invitation par e-mail</a>';else m.innerHTML='<p class="mute">'+esc(err.message)+'</p>';}});
+async function makeLink(email){const m=$('#rsmsg');
+ try{const x=await call('POST','resetlink',{email});
+  m.innerHTML='<div class="rslink"><p>'+(x.mailed?'✅ Lien envoyé par e-mail à <b>'+esc(x.email)+'</b>.':'Lien prêt pour <b>'+esc(x.email)+'</b> (valable 48 h) :')+'</p><input readonly value="'+esc(x.link)+'"><div class="acts"><a class="btn sm" href="'+esc(mailto(x.email,x.subject,x.text))+'">✉️ Envoyer par e-mail</a><button class="btn ghost sm" type="button" data-copy="'+esc(x.link)+'">Copier le lien</button></div></div>';loadTeam();}
+ catch(err){m.innerHTML='<p class="mute">'+esc(err.message)+'</p>';}}
+$('#rsmake').addEventListener('submit',e=>{e.preventDefault();makeLink($('#rs-email').value.trim());});
+document.addEventListener('click',async e=>{
+ const mk=e.target.closest('[data-rsmk]');if(mk){makeLink(mk.dataset.rsmk);return;}
+ const cp=e.target.closest('[data-copy]');if(cp){try{await navigator.clipboard.writeText(cp.dataset.copy);say('Lien copié.');}catch{say('Copie impossible : sélectionne le lien.',true);}return;}
+ const rm=e.target.closest('[data-admrm]');if(rm){if(!confirm('Retirer '+rm.dataset.admrm+' des administrateurs ?'))return;try{await call('POST','admins',{email:rm.dataset.admrm,remove:true});loadTeam();}catch(err){say(err.message,true);}}
+});
+
 /* ---------- Démarrage ---------- */
 const ref=location.hash.match(/^#join=([A-Za-z0-9-]{12,18})$/)?.[1];
 if(ref)history.replaceState(null,'',location.pathname);
@@ -910,6 +948,7 @@ if(ref)history.replaceState(null,'',location.pathname);
  try{await boot();}finally{document.body.classList.remove('boot');}
 })();
 async function boot(){
+ if(resetTok){renderLobby();$('#signup').hidden=true;$('#login').hidden=true;$('#resetpw').hidden=false;$('#auth .tabs').hidden=true;$('#rs-pw').focus();say('Choisis ton nouveau mot de passe.',false,true);return;}
  if(!session){if(ref){S.pendingCode=ref.toUpperCase();say('Tu as reçu une invitation. Crée ton compte (ou connecte-toi) pour rejoindre la ligue.',false,true);}renderLobby();return;}
  await loadMe();if(!me)return;
  if(ref){$('#code').value=ref.toUpperCase();await joinLeague();return;}

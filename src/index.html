@@ -55,10 +55,24 @@
         <p class="note">Dans une ligue, les autres joueurs voient seulement « Prénom N. ». Ton e-mail n’est jamais affiché.</p>
         <button class="btn" type="submit">Créer mon compte</button>
       </form>
+      <form id="forgot" hidden>
+        <h3 class="dh">🔑 Mot de passe oublié</h3>
+        <p class="note">Indique l’e-mail de ton compte : tu recevras un lien pour choisir un nouveau mot de passe.</p>
+        <label>E-mail<input id="fg-email" type="email" required maxlength="120" autocomplete="email" inputmode="email"></label>
+        <button class="btn" type="submit">Recevoir le lien</button>
+        <p class="note" id="fg-done" hidden></p>
+        <button class="linkbtn" type="button" id="forgot-back">← Retour à la connexion</button>
+      </form>
+      <form id="resetpw" hidden>
+        <h3 class="dh">🔑 Nouveau mot de passe</h3>
+        <label>Nouveau mot de passe<input id="rs-pw" type="password" required minlength="8" maxlength="200" autocomplete="new-password" placeholder="8 caractères minimum"></label>
+        <button class="btn" type="submit">Enregistrer et me connecter</button>
+      </form>
       <form id="login" autocomplete="on" hidden>
         <label>E-mail<input id="li-email" type="email" required maxlength="120" autocomplete="username" inputmode="email"></label>
         <label>Mot de passe<input id="li-pw" type="password" required maxlength="200" autocomplete="current-password"></label>
         <button class="btn" type="submit">Me connecter</button>
+        <button class="linkbtn" type="button" id="forgot-open">Mot de passe oublié ?</button>
         <p class="note">Ton compte marche sur tous tes appareils : connecte-toi sur ton téléphone, ton ordinateur ou ta tablette, tu retrouves tes ligues et tes pronos.</p>
       </form>
     </div>
@@ -67,6 +81,18 @@
         <div class="ah"><i>👑</i><div><b>Administrateur</b><small>Toi seul vois ce menu, avec ton e-mail.</small></div></div>
         <button type="button" class="big admin slim" data-public="admin" id="ownercard"><i>👑</i><small>Toi seul vois cette carte</small><b>Résultats officiels</b><span>Les 12, les 5, le classement et l’heure de clôture : une saisie pour toutes les ligues.</span><em>Saisir les résultats →</em></button>
         <div class="grule" id="grule"></div>
+        <details class="acct" id="admteam"><summary>🛡️ Administrateurs de l’appli</summary>
+          <p class="note">Ajoute une personne de confiance : elle aura le même menu 👑 Admin que toi (résultats, inscrits…). Elle doit d’abord avoir créé son compte avec cet e-mail.</p>
+          <ul class="oul" id="admlist"></ul>
+          <form id="admadd" class="admrow"><input id="adm-email" type="email" required maxlength="120" placeholder="E-mail de la personne" autocomplete="off" inputmode="email"><button class="btn sm" type="submit">Ajouter</button></form>
+          <div id="admmsg"></div>
+        </details>
+        <details class="acct" id="admresets"><summary>🔑 Mots de passe oubliés <span class="pill" id="rsn" hidden></span></summary>
+          <p class="note" id="rsinfo"></p>
+          <ul class="oul" id="rslist"></ul>
+          <form id="rsmake" class="admrow"><input id="rs-email" type="email" required maxlength="120" placeholder="E-mail d’un joueur" autocomplete="off" inputmode="email"><button class="btn sm" type="submit">Créer un lien</button></form>
+          <div id="rsmsg"></div>
+        </details>
         <details class="acct" open><summary>📊 Stats : inscrits, ligues, export</summary>
       <section class="ownerbox" id="ownerbox">
         <h3 class="dh">👥 Les inscrits</h3>

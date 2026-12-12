@@ -81,6 +81,9 @@ export function kvStore(kv){
   async accountBySession(h){const s=(await get('S/'+h))?.data;return s?(await get('A/'+s.emailkey))?.data??null:null;},
   async addSession(h,account,now){const x=(await get('X/'+account))?.data;if(!x)return;await set('S/'+h,{account,emailkey:x.emailkey,created:now});await index(account,y=>{y.sessions=[h,...y.sessions].slice(0,30);});},
   async deleteSession(h){await del('S/'+h);},
+  async getMeta(k){return (await get('M/'+k))?.data??null;},
+  async setMeta(k,v){if(v==null)await del('M/'+k);else await set('M/'+k,v);},
+  async setPassword(id,pwhash,salt){const x=(await get('X/'+id))?.data;if(!x)return;await mut('A/'+x.emailkey,a=>{Object.assign(a,{pwhash,salt});return true;});for(const h of x.sessions||[])await del('S/'+h);},
   async updateAccount(id,v){const x=(await get('X/'+id))?.data;if(x)await mut('A/'+x.emailkey,a=>{Object.assign(a,v);return true;});},
   async deleteAccount(id){
    const x=(await get('X/'+id))?.data;if(!x)return;

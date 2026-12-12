@@ -776,3 +776,20 @@ body.forum-open #gnav{z-index:80}
 .mlist{list-style:none;margin:0;padding:0 12px 12px;display:grid;gap:6px}
 .mlist li{display:flex;flex-direction:column;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.04)}.mlist li span{font-size:14px;opacity:.85}
 .oul.mem{max-height:none}.oul.mem .olg{align-items:center}
+
+/* V22 : mot de passe oublié, équipe admin */
+.linkbtn{background:none;border:0;color:var(--blue,#2541d6);font:inherit;font-weight:700;text-decoration:underline;padding:.4rem 0;cursor:pointer;display:block;margin:.3rem auto 0}
+.admrow{display:flex;gap:.5rem;margin:.6rem 0}.admrow input{flex:1;min-width:0}
+#admlist li,#rslist li{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+#admlist .olg,#rslist .olg{min-width:0;overflow-wrap:anywhere}
+.rslink input{width:100%;font-size:.8rem;margin:.4rem 0}.rslink .acts{display:flex;gap:.5rem;flex-wrap:wrap}
+.okmsg{color:#137a3a;font-weight:700}
+#admteam .note,#admresets .note{margin:.4rem 0}
+#admlist li,#rslist li{display:grid;grid-template-columns:1fr auto;align-items:center}
+#admlist .olg,#rslist .olg{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;text-align:left}
+#admlist .olg span,#rslist .olg span{font-size:.8rem;opacity:.8}
+#rsn{display:inline-block;background:#e11d48;color:#fff;border:0;border-radius:99px;padding:0 .45rem;font-size:.75rem;margin-left:.3rem;box-shadow:none;min-height:0;line-height:1.4}
+.rslink input{color:#111;background:#fff}
+#admteam a.btn,#admresets a.btn{text-decoration:none;display:inline-flex;margin-top:.3rem}
+#rslist li.mute,#admlist li.mute{display:block;border:0}
+#rsn[hidden]{display:none}

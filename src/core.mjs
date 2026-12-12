@@ -53,7 +53,14 @@ const PUB_TTL=8000,PUBCACHE=new Map();
 /** opts.owners : e-mails des personnes qui gèrent le catalogue du site (variable OWNER_EMAILS). */
 export function createCore(store,clock=()=>Date.now(),opts={}){
  const owners=new Set((opts.owners||[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean));
- const isOwner=acc=>!!acc&&(owners.has(acc.emailkey)||OWNER_HASHES.has(sha256(acc.emailkey)));
+ const isMain=acc=>!!acc&&(owners.has(acc.emailkey)||OWNER_HASHES.has(sha256(acc.emailkey)));
+ // Administrateurs ajoutés depuis l'appli (liste en base, par compte).
+ let coadm=null;const loadAdmins=async()=>coadm??=((await store.getMeta('admins'))||[]).filter(x=>x&&x.id);
+ const isOwner=acc=>isMain(acc)||!!coadm?.some(x=>x.id===acc.id);
+ const DAY=864e5,base=String(opts.origin||'');
+ async function resetLink(acc,now){const t=hex(32);await store.setMeta('reset:'+await hash(t),{email:acc.emailkey,exp:now+2*DAY});return base+'/#reset='+t;}
+ const resetMail=link=>'Bonjour,\n\nPour choisir un nouveau mot de passe sur « Qui l’emporte ? », ouvre ce lien (valable 48 heures) :\n'+link+'\n\nSi tu n’as rien demandé, ignore ce message.\n';
+ async function queue(fn){const q=((await store.getMeta('resetreq'))||[]).filter(x=>x&&x.email);const out=fn(q)||q;await store.setMeta('resetreq',out.slice(0,100));}
  let seeded=false;
  /** Événements du catalogue, avec Miss France 2027 publié d'office. */
  async function globals(now){
@@ -64,7 +71,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
  }
  async function account(token){
   if(!/^[0-9a-f]{64}$/.test(token||''))throw fail(401,'Connecte-toi d’abord à ton compte.');
-  const a=await store.accountBySession(await hash(token));if(!a)throw fail(401,'Ta session a expiré : reconnecte-toi.');return a;
+  const a=await store.accountBySession(await hash(token));if(!a)throw fail(401,'Ta session a expiré : reconnecte-toi.');if(!isMain(a))await loadAdmins();return a;
  }
  async function member(acc,league){
   let m=typeof league==='string'&&league.length<=60?await store.memberOf(acc.id,league):null;
@@ -170,8 +177,55 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     if(!acc||!same(got,acc.pwhash))throw fail(401,'E-mail ou mot de passe incorrect.');
     return {status:200,data:{token:await session(acc,now)}};
    }
+   // Mot de passe oublié : un lien par e-mail si l'envoi est configuré, sinon la demande attend l'administrateur.
+   if(method==='POST'&&action==='forgot'){
+    const email=normEmail(body.email);if(!email)throw fail(400,'Vérifie ton adresse e-mail.');
+    const acc=await store.accountByEmail(email.toLowerCase());let mailed=false;
+    if(acc){
+     if(opts.mail){try{mailed=await opts.mail(acc.email,'Ton nouveau mot de passe · Qui l’emporte ?',resetMail(await resetLink(acc,now)));}catch(e){console.error(e);}}
+     if(!mailed)await queue(q=>[{email:acc.emailkey,at:now},...q.filter(x=>x.email!==acc.emailkey&&now-x.at<7*DAY)]);
+    }
+    return {status:200,data:{mail:!!opts.mail}};
+   }
+   if(method==='POST'&&action==='reset'){
+    const t=typeof body.token==='string'?body.token:'',pw=typeof body.password==='string'?body.password:'';
+    if(!/^[0-9a-f]{64}$/.test(t))throw fail(400,'Ce lien n’est pas valable.');
+    const key='reset:'+await hash(t),r=await store.getMeta(key);
+    if(!r||!(r.exp>now))throw fail(400,'Ce lien a expiré ou a déjà servi : refais une demande.');
+    if(pw.length<8||pw.length>200)throw fail(400,'Choisis un mot de passe d’au moins 8 caractères.');
+    const acc=await store.accountByEmail(r.email);if(!acc)throw fail(400,'Ce compte n’existe plus.');
+    const salt=hex(16);await store.setPassword(acc.id,await pbkdf(pw,salt),salt);await store.setMeta(key,null);
+    await queue(q=>q.filter(x=>x.email!==acc.emailkey));
+    return {status:200,data:{token:await session(acc,now)}};
+   }
    const acc=await account(token);
    if(method==='POST'&&action==='logout'){await store.deleteSession(await hash(token));return {status:200,data:{out:true}};}
+   // Équipe de l'appli : administrateurs ajoutés et liens de nouveau mot de passe.
+   if(action==='admins'||action==='resets'||action==='resetlink'){
+    if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
+    const list=await loadAdmins();
+    if(method==='GET'&&action==='admins'){const out=[];for(const x of list){const a=await store.accountByEmail(x.email);if(a&&a.id===x.id)out.push({email:a.email,first:a.first,last:a.last,nick:a.nick||''});}return {status:200,data:{admins:out,mail:!!opts.mail,main:isMain(acc)}};}
+    if(method==='POST'&&action==='admins'){
+     const email=normEmail(body.email);if(!email)throw fail(400,'Vérifie l’adresse e-mail.');
+     const key=email.toLowerCase();
+     if(body.remove===true){if(!isMain(acc))throw fail(403,'Seul l’administrateur principal peut retirer quelqu’un.');await store.setMeta('admins',list.filter(x=>x.email!==key));return {status:200,data:{removed:true}};}
+     const a=await store.accountByEmail(key);
+     if(!a)throw fail(404,'Aucun compte avec cet e-mail : envoie-lui d’abord l’invitation pour qu’elle crée son compte.');
+     if(isMain(a)||list.some(x=>x.id===a.id))throw fail(409,'Cette personne est déjà administrateur.');
+     if(list.length>=10)throw fail(400,'10 administrateurs au maximum.');
+     await store.setMeta('admins',[...list.filter(x=>x.email!==key),{id:a.id,email:key}]);
+     let mailed=false;if(opts.mail){try{mailed=await opts.mail(a.email,'Tu es administrateur de « Qui l’emporte ? »','Bonjour '+a.first+',\n\nTu es maintenant administrateur de « Qui l’emporte ? ». Connecte-toi avec ton compte : l’onglet 👑 Admin apparaît en bas de l’écran.\n'+base+'\n');}catch(e){console.error(e);}}
+     return {status:200,data:{added:true,name:a.first+' '+a.last,mailed}};
+    }
+    if(method==='GET'&&action==='resets'){const q=((await store.getMeta('resetreq'))||[]).filter(x=>x&&now-x.at<7*DAY);const out=[];for(const x of q){const a=await store.accountByEmail(x.email);if(a)out.push({email:a.email,first:a.first,last:a.last,at:x.at});}return {status:200,data:{requests:out}};}
+    if(method==='POST'&&action==='resetlink'){
+     const a=await store.accountByEmail((normEmail(body.email)||'').toLowerCase());if(!a)throw fail(404,'Aucun compte avec cet e-mail.');
+     const link=await resetLink(a,now);let mailed=false;
+     if(opts.mail){try{mailed=await opts.mail(a.email,'Ton nouveau mot de passe · Qui l’emporte ?',resetMail(link));}catch(e){console.error(e);}}
+     await queue(q=>q.filter(x=>x.email!==a.emailkey));
+     return {status:200,data:{link,email:a.email,mailed,subject:'Ton nouveau mot de passe · Qui l’emporte ?',text:resetMail(link)}};
+    }
+   }
    // Liste des joueurs : réservée à l'équipe de l'appli (OWNER_EMAILS).
    if(method==='GET'&&action==='users'){
     if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
