@@ -88,7 +88,7 @@ async function owner(req,env,u,store){
  return new Response('\ufeff'+csv(rows),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="comptes-qui-l-emporte.csv"','cache-control':'no-store'}});
 }
 const ROUTES={'GET /api/health':'health','GET /api/state':'state','GET /api/chat':'chat','POST /api/signup':'signup','POST /api/login':'login','POST /api/logout':'logout',
- 'GET /api/me':'me','POST /api/account':'account','DELETE /api/account':'account','POST /api/claim':'claim','POST /api/create':'create','POST /api/join':'join','POST /api/pick':'pick','POST /api/rules':'rules','POST /api/vote':'vote',
+ 'GET /api/me':'me','GET /api/users':'users','POST /api/account':'account','DELETE /api/account':'account','POST /api/claim':'claim','POST /api/create':'create','POST /api/join':'join','POST /api/pick':'pick','POST /api/rules':'rules','POST /api/vote':'vote',
  'POST /api/event':'event','DELETE /api/event':'event','POST /api/results':'results','POST /api/post':'post','DELETE /api/post':'post'};
 /** storeFor(env) choisit le stockage : D1 sur Cloudflare (par défaut), Netlify Blobs sur Netlify. */
 export function createAPI(clock=()=>Date.now(),storeFor=env=>env.DB?sqlStore(env.DB):null){

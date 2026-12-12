@@ -19,6 +19,7 @@ export function memoryStore(){
   async addSession(h,account){SE.set(h,account);},
   async deleteSession(h){SE.delete(h);},
   async promoteOldest(league,account){const l=[...M.values()].filter(m=>m.league===league&&m.account!==account).sort((a,b)=>a.created-b.created);if(l.length&&!l.some(m=>m.role==='admin'))l[0].role='admin';},
+  async exportAccounts(){return [...A.values()].map(a=>({email:a.email,first:a.first,last:a.last,optin:a.optin,created:a.created,leagues:[...M.values()].filter(m=>m.account===a.id).length}));},
   async updateAccount(id,x){const a=A.get(id);if(a)Object.assign(a,x);},
   async deleteAccount(id){
    const mine=new Set([...M.values()].filter(m=>m.account===id).map(m=>m.id));

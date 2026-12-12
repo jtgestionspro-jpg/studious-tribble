@@ -336,3 +336,13 @@ test('reprise Netlify Blobs → PostgreSQL, puis même jeu sur PostgreSQL',{skip
   assert.ok((await p('POST','login',{email:'bob@exemple.fr',password:'motdepasse1'})).token);
  }finally{await db.end();}
 });
+
+test('liste des joueurs : visible seulement par l’équipe de l’appli',async()=>{
+ const core=createCore(memoryStore(),()=>Date.parse('2026-12-12T12:00:00Z'),{owners:['boss@exemple.fr']});
+ const su=(first,email)=>core('POST','signup',{first,last:'Test',email,password:'motdepasse1',terms:true}).then(r=>r.data.token);
+ const boss=await su('Boss','boss@exemple.fr'),ana=await su('Ana','ana@exemple.fr');
+ assert.equal((await core('GET','users',{},ana)).status,403);
+ const r=await core('GET','users',{},boss);assert.equal(r.status,200);
+ assert.deepEqual(r.data.users.map(u=>u.email).sort(),['ana@exemple.fr','boss@exemple.fr']);
+ assert.ok(r.data.users.every(u=>!('pwhash' in u)&&!('salt' in u)));
+});

@@ -122,6 +122,12 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    }
    const acc=await account(token);
    if(method==='POST'&&action==='logout'){await store.deleteSession(await hash(token));return {status:200,data:{out:true}};}
+   // Liste des joueurs : réservée à l'équipe de l'appli (OWNER_EMAILS).
+   if(method==='GET'&&action==='users'){
+    if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
+    const rows=await store.exportAccounts();
+    return {status:200,data:{now,users:rows.map(r=>({email:r.email,first:r.first,last:r.last,optin:!!r.optin,created:Number(r.created),leagues:Number(r.leagues)})).sort((a,b)=>b.created-a.created)}};
+   }
    if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:(await store.leaguesOf(acc.id)).filter(l=>l.id!==GLOBAL),public:{id:GLOBAL,name:PUBLIC_NAME},custom:!!opts.customEvents||isOwner(acc)}};
    if(method==='POST'&&action==='account'){
     const first=body.first===undefined?acc.first:clean(body.first,40),last=body.last===undefined?acc.last:clean(body.last,40);

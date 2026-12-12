@@ -507,6 +507,7 @@ function renderLobby(){
  $('#auth').hidden=!!me;$('#home').hidden=!me;$('#landing').hidden=!!me;$('.intro').hidden=!me;renderHead();if(!me)return;
  const a=me.account;$('#hello').textContent='👇 Ton premier événement';
  $('#acct-mail').textContent='Connecté avec '+a.email;
+ $('#ownerbox').hidden=!a.owner;if(a.owner&&!S.users)loadUsers();
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-optin').checked=a.optin;}
  $('#myleagues').innerHTML=me.leagues.length?'<h3 class="dh">▶ Continue dans ta ligue</h3><div class="saved">'+me.leagues.map(l=>'<button type="button" class="lg" data-league="'+esc(l.id)+'"><span>'+esc(l.name)+'</span><small>'+(l.role==='admin'?'organisation':'joueur')+' · '+esc(l.nick)+'</small></button>').join('')+'</div>':'';
  $('#rule-desc').textContent=BAR[$('[name=rule]:checked')?.value||'potes'].desc;
@@ -748,3 +749,29 @@ let chatTick=0;setInterval(()=>{chatTick++;if(S.cur==='salon'||chatTick%7===0)po
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.data&&!S.demo)refresh().catch(()=>{});});
 
 document.addEventListener('change',e=>{if(e.target.name==='rule')$('#rule-desc').textContent=BAR[e.target.value].desc;});
+
+/* ---------- Espace équipe : liste des joueurs ---------- */
+async function loadUsers(){try{S.users=(await call('GET','users')).users;renderUsers();}catch(e){$('#ousers').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}}
+function renderUsers(){
+ const u=S.users||[],t=Date.now(),day=864e5,q=($('#osearch').value||'').trim().toLowerCase();
+ const n=x=>'<div><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';
+ $('#ostats').innerHTML=[[u.length,'inscrits'],[u.filter(x=>t-x.created<day).length,'dernières 24 h'],[u.filter(x=>t-x.created<7*day).length,'7 derniers jours'],[u.filter(x=>x.optin).length,'OK pour les e-mails']].map(n).join('');
+ const rows=u.filter(x=>!q||(x.first+' '+x.last+' '+x.email).toLowerCase().includes(q));
+ const d=x=>new Date(x).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ $('#ousers').innerHTML=rows.length?'<table><thead><tr><th>Joueur</th><th>Inscrit le</th><th>Ligues</th></tr></thead><tbody>'+rows.slice(0,500).map(x=>'<tr><td><b>'+esc(x.first+' '+x.last)+'</b><small>'+esc(x.email)+(x.optin?' · ✉️':'')+'</small></td><td>'+d(x.created)+'</td><td>'+x.leagues+'</td></tr>').join('')+'</tbody></table>'+(rows.length>500?'<p class="mute">500 premiers affichés : télécharge le CSV pour tout voir.</p>':''):'<p class="mute">Aucun joueur trouvé.</p>';
+}
+function usersCSV(){
+ const c=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
+ const lines=['email;prenom;nom;accepte_emails;inscrit_le;ligues',...(S.users||[]).map(x=>[x.email,x.first,x.last,x.optin?'oui':'non',new Date(x.created).toISOString(),x.leagues].map(c).join(';'))];
+ const u=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=u;a.download='joueurs-qui-l-emporte.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+$('#osearch').addEventListener('input',renderUsers);
+$('#orefresh').addEventListener('click',loadUsers);
+$('#ocsv').addEventListener('click',usersCSV);
+document.addEventListener('click',async e=>{
+ if(!e.target.closest('[data-shareapp]'))return;
+ const url=location.origin+'/',text='Viens jouer avec moi à Qui l’emporte ? 👑 Pronos Miss France 2027 entre potes, gratuit. Crée ton compte en 30 secondes : ';
+ if(navigator.share){try{await navigator.share({title:'Qui l’emporte ?',text,url});return;}catch(err){if(err?.name==='AbortError')return;}}
+ window.open('https://wa.me/?text='+encodeURIComponent(text+url),'_blank','noopener,noreferrer');
+});

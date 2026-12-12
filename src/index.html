@@ -85,8 +85,16 @@
       </form>
         </div>
         <button type="button" class="big forum" data-public="salon"><i>💬</i><small>Tous les joueurs de l’appli</small><b>Le forum</b><span>Discute, chambre, partage tes pronos.</span><em>Ouvrir le forum →</em></button>
+        <button type="button" class="big share" data-shareapp><i>📣</i><small>Plus on est de fous…</small><b>Invite tes amis</b><span>Envoie le lien de l’appli sur WhatsApp : ils créent leur compte en 30 secondes.</span><em>Partager le lien →</em></button>
         <div class="big soon"><i>✨</i><small>Bientôt</small><b>Crée tes propres pronos</b><span>Matchs, soirées télé, défis entre potes… avec tes règles à toi.</span><em class="tag">Bientôt disponible</em></div>
       </div>
+      <section class="ownerbox" id="ownerbox" hidden>
+        <h3 class="dh">👑 Espace équipe · les joueurs inscrits</h3>
+        <div class="ostats" id="ostats"></div>
+        <label class="sr" for="osearch">Chercher un joueur</label><input id="osearch" type="search" placeholder="Chercher un nom ou un e-mail" autocomplete="off">
+        <div class="otable" id="ousers"></div>
+        <div class="acts"><button class="btn ghost sm" type="button" id="orefresh">Actualiser</button><button class="btn ghost sm" type="button" id="ocsv">Télécharger la liste (CSV)</button></div>
+      </section>
       <details class="acct">
         <summary>Mon compte</summary>
         <form id="acctf">
