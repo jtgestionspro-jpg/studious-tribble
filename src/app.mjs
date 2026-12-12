@@ -1233,16 +1233,19 @@ async function apkLeagues(){const sel=$('#apk-l');if(!sel||sel.dataset.ok)return
  sel.innerHTML='<option value="">Choisis la ligue…</option><option value="'+esc(d.general.id)+'">Ligue générale</option>'+d.leagues.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' ('+l.players+')</option>').join('');}catch(e){$('#apk-box').textContent=e.message;}}
 async function apkLoad(){const lid=$('#apk-l').value,box=$('#apk-box');if(!lid){box.innerHTML='';return;}box.innerHTML='<p class="mute">…</p>';
  try{const d=await call('GET','adminpick',{league:lid});Object.assign(APK,{d,member:'',sel:[]});apkRender();}catch(e){box.innerHTML='<p class="mute">'+esc(e.message)+'</p>';}}
-function apkRender(){const {d}=APK,box=$('#apk-box');const N=Object.fromEntries(d.cands),nm2=id=>N[id]||id;
- if(d.ann.length<12){box.innerHTML='<p class="mute">Saisis d’abord les 12 annoncées.</p>';return;}
- let h='<div class="chrow"><select id="apk-m" aria-label="Joueur"><option value="">Choisis le joueur…</option>'+d.players.map(p=>'<option value="'+esc(p.member)+'"'+(p.member===APK.member?' selected':'')+'>'+esc(p.nick)+(p.second.length?' · top 5 fait':' · ⏳ pas de top 5')+'</option>').join('')+'</select></div>';
+function apkRender(){const {d}=APK,box=$('#apk-box');const N=Object.fromEntries(d.cands),nm2=id=>N[id]||id,t2=d.ann.length===12;APK.mode=APK.mode||(t2?'s':'q');if(!t2)APK.mode='q';
+ let h='<div class="chrow"><select id="apk-m" aria-label="Joueur"><option value="">Choisis le joueur…</option>'+d.players.map(p=>'<option value="'+esc(p.member)+'"'+(p.member===APK.member?' selected':'')+'>'+esc(p.nick)+' · '+(p.qual.length?'12 ✓':'⏳ pas de 12')+(t2?' · '+(p.second.length?'top 5 ✓':'⏳ pas de top 5'):'')+'</option>').join('')+'</select></div>';
  const p=d.players.find(x=>x.member===APK.member);
- if(p){h+=(p.second.length?'<p class="mute">Son top 5 actuel : '+p.second.map((id,i)=>(i+1)+'. '+esc(nm2(id))).join(' · ')+'</p>':'')
-  +'<p><b>Touche 5 Miss dans l’ordre</b> ('+APK.sel.length+'/'+d.k+') :</p><div class="pkg">'+d.ann.map(id=>{const i=APK.sel.indexOf(id);return '<button type="button" class="pk'+(i>=0?' on':'')+'" data-apk="'+esc(id)+'">'+(i>=0?(i+1)+'. ':'')+esc(nm2(id))+(p.qual.includes(id)?' <small>★ dans ses 12</small>':'')+'</button>';}).join('')+'</div>'
-  +'<button class="btn sm" type="button" id="apk-save"'+(APK.sel.length===d.k?'':' disabled')+'>✅ Enregistrer le top 5 de '+esc(p.nick)+'</button>';}
+ if(p){const q=APK.mode==='q',need=q?12:d.k,list=q?d.cands.map(c=>c[0]):d.ann;
+  h+='<div class="chrow"><button type="button" class="btn sm'+(q?'':' ghost')+'" data-apkmode="q">Ses 12</button>'+(t2?'<button type="button" class="btn sm'+(q?' ghost':'')+'" data-apkmode="s">Son top 5</button>':'')+'</div>'
+  +'<p class="mute">Actuel : '+(q?(p.qual.length?p.qual.map(id=>esc(nm2(id))).join(', '):'rien'):(p.second.length?p.second.map((id,i)=>(i+1)+'. '+esc(nm2(id))).join(' · '):'rien'))+'</p>'
+  +'<p><b>'+(q?'Touche ses 12 Miss':'Touche ses 5 Miss dans l’ordre')+'</b> ('+APK.sel.length+'/'+need+')'+(q&&!APK.sel.length&&p.qual.length?' · <button type="button" class="btn ghost sm" data-apkcopy>Partir de ses 12 actuelles</button>':'')+'</p><div class="pkg">'+list.map(id=>{const i=APK.sel.indexOf(id);return '<button type="button" class="pk'+(i>=0?' on':'')+'" data-apk="'+esc(id)+'">'+(i>=0?(q?'✓ ':(i+1)+'. '):'')+esc(nm2(id))+(!q&&p.qual.includes(id)?' <small>★ dans ses 12</small>':'')+'</button>';}).join('')+'</div>'
+  +'<button class="btn sm" type="button" id="apk-save"'+(APK.sel.length===need?'':' disabled')+'>✅ Enregistrer '+(q?'les 12':'le top 5')+' de '+esc(p.nick)+'</button>';}
  box.innerHTML=h;}
-document.addEventListener('change',e=>{if(e.target.id==='apk-l')apkLoad();if(e.target.id==='apk-m'){APK.member=e.target.value;APK.sel=[];apkRender();}});
+document.addEventListener('change',e=>{if(e.target.id==='apk-l')apkLoad();if(e.target.id==='apk-m'){APK.member=e.target.value;APK.sel=[];APK.mode='';apkRender();}});
 document.addEventListener('toggle',e=>{if(e.target.id==='admapk'&&e.target.open)apkLeagues();},true);
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-apk]');if(b){const id=b.dataset.apk,i=APK.sel.indexOf(id);if(i>=0)APK.sel.splice(i,1);else if(APK.sel.length<APK.d.k)APK.sel.push(id);apkRender();return;}
- if(e.target.closest('#apk-save')){const p=APK.d.players.find(x=>x.member===APK.member);if(!p||!confirm('Enregistrer ce top 5 pour '+p.nick+' ?'))return;
-  try{await call('POST','adminpick',{league:APK.d.league,member:APK.member,second:APK.sel});say('Top 5 de '+p.nick+' enregistré.');await apkLoad();APK.member=p.member;apkRender();}catch(err){say(err.message,true);}}});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-apk]');if(b){const id=b.dataset.apk,i=APK.sel.indexOf(id),need=APK.mode==='q'?12:APK.d.k;if(i>=0)APK.sel.splice(i,1);else if(APK.sel.length<need)APK.sel.push(id);apkRender();return;}
+ const md=e.target.closest('[data-apkmode]');if(md){APK.mode=md.dataset.apkmode;APK.sel=[];apkRender();return;}
+ if(e.target.closest('[data-apkcopy]')){const p=APK.d.players.find(x=>x.member===APK.member);APK.sel=[...(p?.qual||[])];apkRender();return;}
+ if(e.target.closest('#apk-save')){const p=APK.d.players.find(x=>x.member===APK.member);const q=APK.mode==='q',mode=APK.mode;if(!p||!confirm('Enregistrer '+(q?'ces 12':'ce top 5')+' pour '+p.nick+' ?'))return;
+  try{await call('POST','adminpick',{league:APK.d.league,member:APK.member,...(q?{qual:APK.sel}:{second:APK.sel})});say((q?'Les 12':'Le top 5')+' de '+p.nick+' enregistré'+(q?'es':'')+'.');await apkLoad();APK.member=p.member;APK.mode=mode;apkRender();}catch(err){say(err.message,true);}}});

@@ -303,9 +303,11 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     if(method==='GET'){const out=[];for(const x of mem){const e=await store.entry(x.id,ev.id,lid);out.push({member:x.id,nick:x.nick,qual:e?.qual||[],second:e?.second||[]});}
      return {status:200,data:{league:lid,name:lid===GLOBAL?'Ligue générale':L.name,ann:ev.results.qual,k:ev.k,cands:ev.cands.map(c=>[c[0],c[2]]),players:out}};}
     const x=mem.find(y=>y.id===body.member);if(!x)throw fail(404,'Joueur introuvable dans cette ligue.');
-    const ann=ev.results.qual;if(ann.length!==ev.n)throw fail(409,'Saisis d’abord les '+ev.n+' annoncées.');
-    const sec=Array.isArray(body.second)?[...new Set(body.second)].filter(id=>ann.includes(id)):[];if(sec.length!==ev.k)throw fail(400,'Choisis '+ev.k+' Miss différentes parmi les '+ev.n+' annoncées.');
-    const old=await store.entry(x.id,ev.id,lid),data={...(old||{qual:[],rank:[],bonus:{}}),second:sec};
+    const old=await store.entry(x.id,ev.id,lid),data={...(old||{qual:[],rank:[],bonus:{}})};
+    if(Array.isArray(body.qual)){const q=[...new Set(body.qual)].filter(id=>ev.by[id]);if(q.length!==ev.n)throw fail(400,'Choisis '+ev.n+' Miss différentes.');data.qual=q;}
+    if(Array.isArray(body.second)){const ann=ev.results.qual;if(ann.length!==ev.n)throw fail(409,'Saisis d’abord les '+ev.n+' annoncées.');
+     const sec=[...new Set(body.second)].filter(id=>ann.includes(id));if(sec.length!==ev.k)throw fail(400,'Choisis '+ev.k+' Miss différentes parmi les '+ev.n+' annoncées.');data.second=sec;}
+    if(!Array.isArray(body.qual)&&!Array.isArray(body.second))throw fail(400,'Rien à enregistrer.');
     if(!await store.putEntry(x.id,ev.id,data,now,{phase:row.phase,lockAfter:-1},lid))throw fail(409,'Échec, réessaie.');
     await journal({id:x.id,league:lid,nick:x.nick,account:null},ev.id,data,now,'admin');
     return {status:200,data:{saved:true,nick:x.nick}};
