@@ -653,7 +653,7 @@ function renderLobby(){
  {const n=me.leagues.filter(unread).length,t=$('#t-mine');t.hidden=!me.leagues.length;t.textContent=n?n+' nouveau'+(n>1?'x':''):String(me.leagues.length);t.classList.toggle('new',!!n);}
  if(!S.htab)S.htab=store.get('couronnes.htab')||(me.leagues.length?'mine':'create');if(S.htab==='admin'&&!a.owner)S.htab='mine';homeTab(S.htab);
  $('#myleagues').innerHTML=(me.public?'<button type="button" class="mylg gen" data-league="'+esc(me.public.id)+'"><span class="mt"><b>🌍 Ligue générale</b></span><small>Ouverte à tous les joueurs de l’appli'+(BAR[me.public.bareme]?' · 📜 '+esc(ruleTag(me.public.bareme)):'')+'</small><span class="go">Entrer →</span></button>':'')+(me.leagues.length?'<div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+(BAR[l.bareme]?' · 📜 '+esc(ruleTag(l.bareme)):'')+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Entrer · joueurs, pronos, forum →</span></button>';}).join('')+'</div>':'<p class="mute">Tu n’as pas encore de ligue entre amis. Crée la tienne ou rejoins celle d’un ami avec son code.</p><div class="acts"><button class="btn sm" type="button" data-htab="create">➕ Créer une ligue</button><button class="btn ghost sm" type="button" data-htab="join">🔑 Rejoindre</button></div>');
- $('#rule-x').innerHTML=ruleX($('[name=rule]:checked')?.value||'potes',{open:true});
+ $('#rule-x').innerHTML=ruleX($('[name=rule]:checked')?.value||'potes');
 }
 async function loadMe(){
  S.token=session;S.demo=null;
@@ -919,19 +919,22 @@ let lastRefresh=0;const JIT=Math.random();setInterval(()=>{if(!S.data||S.demo||d
 let chatTick=0;setInterval(()=>{chatTick++;if(S.cur==='salon'||chatTick%7===0)pollChat();},3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.data&&!S.demo)refresh().catch(()=>{});});
 
-document.addEventListener('change',e=>{if(e.target.name==='rule')$('#rule-x').innerHTML=ruleX(e.target.value,{open:true});});
+document.addEventListener('change',e=>{if(e.target.name==='rule')$('#rule-x').innerHTML=ruleX(e.target.value);});
 
 /* ---------- Espace équipe : liste des joueurs ---------- */
 async function loadUsers(){try{const d=await call('GET','users');S.users=d.users;S.allLeagues=d.leagues||[];renderUsers();}catch(e){$('#ousers').innerHTML='<p class="mute">'+esc(e.message)+'</p>';}}
 function renderUsers(){
- const u=S.users||[],L=S.allLeagues||[],t=Date.now(),day=864e5,q=($('#osearch').value||'').trim().toLowerCase();
- const n=x=>'<div><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';
- $('#ostats').innerHTML=[[u.length,'inscrits'],[L.length,'ligues créées'],[u.filter(x=>t-x.created<day).length,'inscrits 24 h'],[u.filter(x=>t-x.created<7*day).length,'inscrits 7 jours'],[u.filter(x=>!x.leagues).length,'sans ligue privée'],[u.filter(x=>x.optin).length,'OK e-mails']].map(n).join('');
- const rows=u.filter(x=>!q||(x.nick+' '+x.first+' '+x.last+' '+x.email+' '+(x.leagueNames||[]).join(' ')).toLowerCase().includes(q));
+ const u=S.users||[],L=S.allLeagues||[],t=Date.now(),day=864e5,q=($('#osearch').value||'').trim().toLowerCase(),ol=S.olist||'';
+ const n=(x,k)=>(k?'<button type="button" class="ostat'+(ol===k?' on':'')+'" data-olist="'+k+'">':'<div>')+'<b>'+x[0]+'</b><span>'+x[1]+(k?' '+(ol===k?'▴':'▾'):'')+'</span>'+(k?'</button>':'</div>');
+ $('#ostats').innerHTML=n([u.length,'inscrits'],'u')+n([L.length,'ligues créées'],'l')+[[u.filter(x=>t-x.created<day).length,'inscrits 24 h'],[u.filter(x=>t-x.created<7*day).length,'inscrits 7 jours'],[u.filter(x=>!x.leagues).length,'sans ligue privée'],[u.filter(x=>x.optin).length,'OK e-mails']].map(x=>n(x)).join('');
+ $('#osearch').hidden=ol!=='u';
  const d=x=>new Date(x).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
- $('#ousers').innerHTML=(rows.length?'<div class="oscroll"><table class="tu"><thead><tr><th>Pseudo</th><th>Prénom</th><th>Nom</th><th>E-mail</th><th>Inscrit le</th><th>Ligues</th><th>✉️</th></tr></thead><tbody>'+rows.slice(0,1000).map(x=>'<tr><td><b>'+esc(x.nick||'—')+'</b></td><td>'+esc(x.first)+'</td><td>'+esc(x.last)+'</td><td>'+esc(x.email)+'</td><td>'+d(x.created)+'</td><td>'+(x.leagueNames?.length?esc(x.leagueNames.join(', ')):'<span class="mute">—</span>')+'</td><td>'+(x.optin?'oui':'non')+'</td></tr>').join('')+'</tbody></table></div>'+(rows.length>1000?'<p class="mute">1 000 premiers affichés : télécharge le CSV pour tout voir.</p>':''):'<p class="mute">Aucun joueur.</p>')
-  +(L.length?'<h4 class="dh" style="margin-top:14px">🏆 Les ligues ('+L.length+')</h4><div class="oscroll"><table class="tl"><thead><tr><th>Ligue</th><th>Règle</th><th>Joueurs</th></tr></thead><tbody>'+L.slice().sort((a,b)=>b.players-a.players).map(l=>'<tr><td><b>'+esc(l.name)+'</b></td><td>'+esc(BAR[l.rule]?.name||l.rule)+'</td><td>'+l.players+'</td></tr>').join('')+'</tbody></table></div>':'');
+ if(ol==='u'){const rows=u.filter(x=>!q||(x.nick+' '+x.first+' '+x.last+' '+x.email+' '+(x.leagueNames||[]).join(' ')).toLowerCase().includes(q));
+  $('#ousers').innerHTML='<p class="mute oh">Touche un nom pour voir le détail.</p><ul class="oul">'+(rows.slice(0,2000).map(x=>'<li><details><summary><b>'+esc(x.nick||'—')+'</b><span>'+esc(x.first)+' '+esc(x.last)+'</span></summary><div class="od">'+esc(x.email)+'<br>Inscrit le '+d(x.created)+'<br>Ligues : '+(x.leagueNames?.length?esc(x.leagueNames.join(', ')):'aucune')+'<br>E-mails : '+(x.optin?'oui':'non')+'</div></details></li>').join('')||'<li class="mute">Personne.</li>')+'</ul>';}
+ else if(ol==='l')$('#ousers').innerHTML='<ul class="oul">'+L.slice().sort((a,b)=>b.players-a.players).map(l=>'<li><div class="olg"><b>'+esc(l.name)+'</b><span>'+esc(BAR[l.rule]?.name||l.rule)+' · '+l.players+' joueur'+(l.players>1?'s':'')+'</span></div></li>').join('')+'</ul>';
+ else $('#ousers').innerHTML='<p class="mute oh">Touche « inscrits » ou « ligues créées » pour voir la liste.</p>';
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-olist]');if(!b)return;S.olist=S.olist===b.dataset.olist?'':b.dataset.olist;renderUsers();});
 function usersCSV(){
  const c=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
  const lines=['pseudo;prenom;nom;email;accepte_emails;inscrit_le;nb_ligues;ligues',...(S.users||[]).map(x=>[x.nick,x.first,x.last,x.email,x.optin?'oui':'non',new Date(x.created).toLocaleString('fr-FR'),x.leagues,(x.leagueNames||[]).join(' | ')].map(c).join(';'))];
@@ -958,3 +961,12 @@ document.addEventListener('click',e=>{if(e.target===document.body&&!$('#v-salon'
 {const g=$('#gnav'),set=()=>document.documentElement.style.setProperty('--navh',(g&&!g.hidden?g.offsetHeight:0)+'px');if(g&&window.ResizeObserver)new ResizeObserver(set).observe(g);addEventListener('resize',set);setInterval(set,1500);set();}
 // Voile gris du forum : piloté par une classe (certains téléphones ne rafraîchissent pas :has() à la fermeture).
 {const v=$('#v-salon'),sync=()=>document.body.classList.toggle('forum-open',!!v&&!v.hidden&&!$('#arena').hidden);if(v){new MutationObserver(sync).observe(v,{attributes:true,attributeFilter:['hidden']});new MutationObserver(sync).observe($('#arena'),{attributes:true,attributeFilter:['hidden']});}addEventListener('hashchange',sync);sync();}
+
+// Forum dans la barre du bas : dans une ligue, ouvre son forum ; à l'accueil, le forum général. Pastille = messages non lus.
+document.addEventListener('click',e=>{if(!e.target.closest('#gnav [data-forum]'))return;
+ if(S.data&&!$('#arena').hidden){if(S.cur==='salon'){$('#chclose').click();return;}location.hash='salon';return;}
+ if(me?.public){S.fromHome=true;enter(me.public.id,'salon');}});
+setInterval(()=>{const t=$('#t-forum');if(!t)return;let n=0;
+ if(S.data&&!$('#arena').hidden){const u=$('#unread2');n=u&&!u.hidden?parseInt(u.textContent)||1:0;}else if(me)n=me.leagues.filter(lgUnread).length;
+ t.hidden=!n;t.textContent=n>9?'9+':String(n);
+ document.querySelector('#gnav [data-forum]')?.setAttribute('aria-selected',String(S.cur==='salon'&&!!S.data&&!$('#v-salon').hidden));},1000);

@@ -745,3 +745,27 @@ body:has(#act:not([hidden])) .chatfab{bottom:calc(var(--navh,64px) + 6px + env(s
 body:has(#v-salon:not([hidden])){overflow:auto}
 body.forum-open{overflow:hidden}
 @media (max-width:699px){body.forum-open::after{content:''!important;position:fixed;inset:0;background:rgba(10,20,60,.45);z-index:69}}
+/* V20 : écran Créer lisible sur téléphone */
+#enter fieldset.rules{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px}
+#enter fieldset.rules>legend{grid-column:1/-1}
+#enter #rule-x{grid-column:1/-1;min-width:0}
+#enter #rule-x .rulex{margin:4px 0 0}
+#enter fieldset.rules .rule{min-width:0}
+/* V20 : forum dans la barre du bas, plus de barre flottante */
+.chatfab,.chatfab.homefab{display:none!important}
+#gnav [data-forum]{position:relative}
+#gnav [data-forum] em{position:absolute;top:2px;right:calc(50% - 22px)}
+#gnav button b{font-size:10.5px}
+@media (max-width:699px){#v-salon:not([hidden]){bottom:calc(var(--navh,64px) + 8px + env(safe-area-inset-bottom))!important;height:min(calc(100dvh - var(--navh,64px) - 70px),680px)!important}}
+body.forum-open #gnav{z-index:80}
+/* V20 : admin, listes repliées et compactes */
+.ostat{font:inherit;color:inherit;text-align:left;cursor:pointer;border:2px solid var(--gold,#f2c14e)!important}
+.ostat.on{background:#fff6dc}
+.oh{font-size:13px;margin:8px 2px}
+.oul{list-style:none;margin:6px 0;padding:0;max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.oul li{border-bottom:1px solid var(--line)}.oul li:last-child{border:0}
+.oul summary{list-style:none;display:flex;gap:8px;align-items:baseline;padding:8px 10px;cursor:pointer;min-width:0}
+.oul summary::-webkit-details-marker{display:none}
+.oul summary b{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oul summary span{opacity:.7;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.od{padding:0 10px 10px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.olg{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;font-size:14px}.olg span{opacity:.7;text-align:right}
