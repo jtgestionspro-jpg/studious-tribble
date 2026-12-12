@@ -46,6 +46,10 @@ export function sha256(str){
  }
  return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
 }
+/** Cache des ligues publiques (par instance serveur) : avec des dizaines de milliers de joueurs dans la ligue générale,
+ * on ne relit pas tous les membres et pronos à chaque rafraîchissement. Les données ont au plus PUB_TTL ms de retard ;
+ * le prono du joueur qui regarde est toujours relu à jour. */
+const PUB_TTL=8000,PUBCACHE=new Map();
 /** opts.owners : e-mails des personnes qui gèrent le catalogue du site (variable OWNER_EMAILS). */
 export function createCore(store,clock=()=>Date.now(),opts={}){
  const owners=new Set((opts.owners||[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean));
@@ -97,8 +101,15 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   else admin(m);
  }
  async function state(m,now,acc){
-  const pub=isPub(m.league);
-  const [league,own0,glob,members,entries,votes,posts]=await Promise.all([store.league(m.league),store.events(m.league),globals(now),store.members(m.league),store.entries(m.league),store.votes(m.league),store.posts(m.league,60)]);
+  const pub=isPub(m.league),cached=pub&&opts.pubCache;
+  let C=cached&&PUBCACHE.get(m.league);
+  if(cached&&(!C||Date.now()-C.at>PUB_TTL)){
+   const p=Promise.all([store.league(m.league),store.members(m.league),store.entries(m.league),store.votes(m.league),store.posts(m.league,60)]).then(([league,members,entries,votes,posts])=>({league,members,entries,votes,posts,ids:new Set(members.map(x=>x.id)),boards:new Map()}));
+   C={at:Date.now(),p};PUBCACHE.set(m.league,C);p.catch(()=>PUBCACHE.delete(m.league));
+  }
+  const [own0,glob,D]=await Promise.all([pub?[]:store.events(m.league),globals(now),C?C.p:Promise.all([store.league(m.league),store.members(m.league),store.entries(m.league),store.votes(m.league),store.posts(m.league,60)]).then(([league,members,entries,votes,posts])=>({league,members,entries,votes,posts,boards:null}))]);
+  const {league,votes,posts}=D;let {members,entries}=D;
+  const fresh=C&&!D.ids.has(m.id);if(fresh)members=[...members,{id:m.id,nick:m.nick,role:m.role,created:m.created}];
   // Catalogue : les événements en cours et ceux terminés depuis moins de 60 jours (sauf doublon d'une ligue de la bêta).
   const own=pub?[]:own0;
   const ownRefs=new Set(own.map(r=>r.ref).filter(Boolean));
@@ -106,8 +117,19 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   const lb=pub?(m.league===GLOBAL&&Object.hasOwn(BAR,league?.bareme)?league.bareme:PUBRULE[m.league]):Object.hasOwn(BAR,league?.bareme)?league.bareme:null;
   const rows=[...glob.filter(r=>!(r.ref&&ownRefs.has(r.ref))&&(r.phase!=='done'||r.lockAt>now-KEEP_DONE)).map(r=>lb?{...r,bareme:lb}:r),...own];
   const evs=rows.map(resolve).filter(Boolean).sort((a,b)=>a.lockAt-b.lockAt);
-  const E=new Map(entries.map(e=>[e.member+'|'+e.event,e.data]));
-  const boards=evs.map(ev=>({ev,rows:leaderboard(ev,members.map(x=>({id:x.id,nick:x.nick,data:E.get(x.id+'|'+ev.id)||null})))}));
+  const E=C?(D.E??=new Map(entries.map(e=>[e.member+'|'+e.event,e.data]))):new Map(entries.map(e=>[e.member+'|'+e.event,e.data]));
+  // Avec le cache : le prono du joueur qui regarde est relu à jour, le classement est recalculé seulement si les résultats changent.
+  if(C)for(const ev of evs)E.set(m.id+'|'+ev.id,await store.entry(m.id,ev.id,m.league));
+  const boards=evs.map(ev=>{
+   const calc=()=>leaderboard(ev,members.map(x=>({id:x.id,nick:x.nick,data:E.get(x.id+'|'+ev.id)||null})));
+   if(!D.boards)return {ev,rows:calc()};
+   const sig=ev.id+'|'+ev.rev+'|'+ev.phase+'|'+ev.lockAt+'|'+ev.bareme+'|'+JSON.stringify(ev.results);let b=D.boards.get(sig);
+   // Classement complet calculé une fois ; on garde le top (joueurs avec prono d'abord) et un index pour retrouver chaque joueur.
+   if(!b){const all=calc();const top=all.map((r,i)=>[r,i]).sort((a,c)=>(c[0].ready?1:0)-(a[0].ready?1:0)||a[1]-c[1]).slice(0,PUBLIC_TOP).map(x=>x[0]);b={top,idx:new Map(all.map(r=>[r.id,r]))};D.boards.set(sig,b);}
+   const mine=E.get(m.id+'|'+ev.id),cur=b.idx.get(m.id);let me=cur;
+   if(!cur||(!!cur.ready)!==!!mine){const solo=leaderboard(ev,[{id:m.id,nick:m.nick,data:mine||null}])[0];me={...solo,rank:cur?cur.rank:solo.rank};}
+   return {ev,rows:b.top.some(r=>r.id===m.id)?b.top.map(r=>r.id===m.id?me:r):[...b.top,me],precut:true};
+  });
   const tally={},mine={};
   for(const v of votes){const ev=evs.find(e=>e.id===v.event);if(!ev?.votes)continue;
    for(const [k] of ev.votes){const c=v.data?.[k];if(!ev.by[c])continue;const t=(tally[ev.id]??={})[k]??={};t[c]=(t[c]||0)+1;}
@@ -118,7 +140,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    events:rows.filter(r=>evs.some(e=>e.id===r.id)).map(r=>({id:r.id,ref:r.ref||null,def:r.def,bareme:r.bareme,lockAt:r.lockAt,phase:r.phase,results:r.results,rev:r.rev,pos:r.pos,global:r.league===GLOBAL})),
    mine:Object.fromEntries(evs.map(ev=>[ev.id,E.get(m.id+'|'+ev.id)||null])),
    // Les pronos des autres restent secrets jusqu'à la clôture de l'événement.
-   boards:Object.fromEntries(boards.map(({ev,rows})=>[ev.id,cut(rows).map(r=>({id:r.id,nick:r.nick,ready:r.ready,pts:r.pts,parts:r.parts,rank:r.rank,miss:r.miss,hits:r.hits,perfect:!!r.perfect,data:r.id===m.id||isLocked(ev,now)?r.data:null}))])),
+   boards:Object.fromEntries(boards.map(({ev,rows,precut})=>[ev.id,(precut?rows:cut(rows)).map(r=>({id:r.id,nick:r.nick,ready:r.ready,pts:r.pts,parts:r.parts,rank:r.rank,miss:r.miss,hits:r.hits,perfect:!!r.perfect,data:r.id===m.id||isLocked(ev,now)?r.data:null}))])),
    season:season(boards),votes:{tally,mine},posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()};
  }
  return async function exec(method,action,body={},token=''){

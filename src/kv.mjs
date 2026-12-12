@@ -52,7 +52,7 @@ export function kvStore(kv){
   async league(id){if(!id)return null;const d=await doc(id);return d?d.league:null;},
   async ensureLeague(l){if(!await doc(l.id))await set('L/'+l.id,{league:{...l},members:[],events:[],entries:{},votes:{},posts:[]},{ifNew:true});},
   async setBareme(id,b){await league(d=>{d.league.bareme=b;return true;})(id);},
-  async allLeagues(){const out=[];for(const k of (await kv.list('L/')).slice(0,1000)){const d=(await kv.get(k))?.data;if(d?.league)out.push({...d.league,id:d.league.id||k.slice(2),players:d.members.length});}return out.sort((a,b)=>(b.created||0)-(a.created||0));},
+  async allLeagues(){const out=[];for(const k of (await kv.list('L/')).filter(k=>!k.startsWith('L/__')).slice(0,1000)){const d=(await kv.get(k))?.data;if(d?.league)out.push({...d.league,id:d.league.id||k.slice(2),players:d.members.length});}return out.sort((a,b)=>(b.created||0)-(a.created||0));},
   async leagueByInvite(code){const r=await get('I/'+code);return r?this.league(r.data):null;},
   async createLeague(l,admin,events){
    if(!await set('I/'+l.invite,l.id,{ifNew:true}))throw Error('Code d’invitation déjà pris');

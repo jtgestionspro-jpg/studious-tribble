@@ -840,7 +840,8 @@ if(ref)history.replaceState(null,'',location.pathname);
 })();
 setInterval(()=>{if(S.data&&S.cur==='jouer'){const ev=E();if(ev&&ev.phase==='open'&&ev.lockAt-now()<36e5){cd();renderChrono();}}},1000);
 setInterval(()=>{if(!S.data)return;cd();if(S.cur==='jouer'&&!S.dirty)renderPlay();},30000);
-setInterval(()=>{if(S.data&&!S.demo&&!document.hidden&&!S.busy)refresh().catch(()=>{});},15000+Math.floor(Math.random()*8000));
+// Rafraîchissement : toutes les 15-23 s dans une ligue entre amis, toutes les 30-45 s dans la ligue générale (des dizaines de milliers de joueurs).
+let lastRefresh=0;const JIT=Math.random();setInterval(()=>{if(!S.data||S.demo||document.hidden||S.busy)return;const gap=S.data.league?.public?30000+JIT*15000:15000+JIT*8000;if(Date.now()-lastRefresh<gap)return;lastRefresh=Date.now();refresh().catch(()=>{});},5000+Math.floor(Math.random()*3000));
 let chatTick=0;setInterval(()=>{chatTick++;if(S.cur==='salon'||chatTick%7===0)pollChat();},3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.data&&!S.demo)refresh().catch(()=>{});});
 

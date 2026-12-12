@@ -108,7 +108,7 @@ export function createAPI(clock=()=>Date.now(),storeFor=env=>env.DB?sqlStore(env
    if(!action)throw fail(u.pathname.startsWith('/api/')&&Object.keys(ROUTES).some(k=>k.endsWith(' '+u.pathname))?405:404,'Action introuvable.');
    const b=m==='GET'?{league:u.searchParams.get('league')??undefined}:await body(req);
    const token=req.headers.get('authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]??'';
-   const out=await createCore(store,clock,{owners:String(env.OWNER_EMAILS||'').split(','),customEvents:String(env.CUSTOM_EVENTS||'')==='1'})(m,action,b,token);
+   const out=await createCore(store,clock,{owners:String(env.OWNER_EMAILS||'').split(','),pubCache:true,customEvents:String(env.CUSTOM_EVENTS||'')==='1'})(m,action,b,token);
    return j(out.data,out.status);
   }catch(e){if(e.status)return j({error:e.message},e.status);return j({error:'Le serveur n’a pas pu traiter la demande. Réessaie.'},500);}
  };
