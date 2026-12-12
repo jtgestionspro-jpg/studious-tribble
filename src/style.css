@@ -697,3 +697,12 @@ html,body{max-width:100%;overflow-x:hidden}
  .tl td:nth-child(2)::before{content:'Règle : ';opacity:.6}.tl td:nth-child(3)::before{content:'Joueurs : ';opacity:.6}
  .ltabs{display:flex;flex-wrap:nowrap;overflow:hidden}.ltabs a{flex:1 1 0;min-width:0;padding-left:2px!important;padding-right:2px!important;font-size:13px!important;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
 }
+/* V17 : aperçu du classement dans l'onglet Prono */
+.minib{border:2px solid var(--line);border-radius:16px;padding:12px;margin:10px 0 14px;background:var(--card,#fff)}
+.mbh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.mbh b{font-size:17px}.mbh .mute{font-size:13px}
+.mbn{margin:4px 0 0;font-size:13px}
+.minib ol{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.minib li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.03);min-width:0}
+.minib li.me{background:rgba(224,69,123,.12);font-weight:700}.minib li.gap{background:none;justify-content:center;padding:0}
+.mrk{flex:none;width:28px;text-align:center;font-weight:800}.mnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mpt{flex:none;font-size:13px;font-weight:700}
+.mbl{font-weight:700;display:inline-block;margin-top:2px}

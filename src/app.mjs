@@ -223,6 +223,14 @@ function renderPlay(){
 }
 
 /* ---------- Classement ---------- */
+/* Aperçu du classement directement dans l'onglet Prono. */
+function renderMini(){
+ const box=$('#minib'),ev=E();if(!box)return;if(!ev){box.hidden=true;return;}
+ const rows=board(ev),res=hasRes(ev),meId=S.data.me.id,mi=rows.findIndex(x=>x.id===meId),ready=rows.filter(x=>x.ready).length;
+ const line=(x,i)=>'<li class="'+(x.id===meId?'me':'')+'"><span class="mrk">'+(res&&x.ready?(i<3?['🥇','🥈','🥉'][i]:x.rank):'•')+'</span><span class="mnm">'+esc(x.nick)+(x.id===meId?' (toi)':'')+'</span><span class="mpt">'+(res&&x.ready?x.pts+' pts':x.ready?'✓ prono validé':'⏳ pas de prono')+'</span></li>';
+ const top=rows.slice(0,5).map(line).join('')+(mi>=5?'<li class="gap">…</li>'+line(rows[mi],mi):'');
+ box.hidden=false;box.innerHTML='<div class="mbh"><b>🏆 Classement</b><span class="mute">'+rows.length+' joueur'+(rows.length>1?'s':'')+' · '+ready+' prono'+(ready>1?'s':'')+' validé'+(ready>1?'s':'')+'</span></div>'+(res?'':'<p class="mute mbn">Les points s’affichent dès les premiers résultats.</p>')+'<ol>'+top+'</ol><a href="#classement" class="mbl">Voir tout le classement →</a>';
+}
 function renderBoard(){
  $('#seg').hidden=true;S.season=false;
  document.querySelectorAll('[data-season]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.season===+S.season)));
@@ -548,7 +556,7 @@ function route(){
 function render(){
  renderHead();if(!S.data)return;
  renderUnread();
- if(S.cur==='jouer')renderPlay();else if(S.cur==='soiree')renderVotes();else if(S.cur==='classement')renderBoard();else if(S.cur==='salon')renderChat();else if(S.cur==='regles')renderRules();else if(S.cur==='admin')renderAdmin();
+ if(S.cur==='jouer'){renderPlay();renderMini();}else if(S.cur==='soiree')renderVotes();else if(S.cur==='classement')renderBoard();else if(S.cur==='salon')renderChat();else if(S.cur==='regles')renderRules();else if(S.cur==='admin')renderAdmin();
 }
 function confetti(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
