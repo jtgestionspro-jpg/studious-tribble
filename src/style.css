@@ -599,18 +599,17 @@ body:has(#lobby[hidden]) .homefab{display:none}
 #enter .rule{position:relative;justify-content:center}
 .nickrow{display:flex;gap:8px;align-items:stretch}.nickrow input{flex:1;min-width:0}.nickrow .btn{min-width:48px;font-size:20px;padding:0 10px}
 /* Accueil : les onglets passent en barre du bas, comme dans une ligue */
-#home .tiles{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;display:flex;gap:0;background:var(--card);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom);box-shadow:0 -4px 16px rgba(0,20,90,.08)}
-#home .tiles button{flex:1;aspect-ratio:auto;min-height:64px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:11px;gap:2px}
-#home .tiles button i{font-size:22px}
-#home .tiles button[aria-selected=true]{background:none;color:var(--red)}
-#home .tiles em{top:4px;right:calc(50% - 30px)}
-body:has(#lobby[hidden]) #home .tiles{display:none}
+#gnav{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;display:flex;gap:0;background:var(--card);border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom);box-shadow:0 -4px 16px rgba(0,20,90,.08)}
+#gnav button{flex:1;aspect-ratio:auto;min-height:64px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mute);font-size:11px;gap:2px}
+#gnav button i{font-size:22px}
+#gnav button[aria-selected=true]{background:none;color:var(--red)}
+#gnav em{top:4px;right:calc(50% - 30px)}
 .homefab{bottom:calc(80px + env(safe-area-inset-bottom))}
 .hrule{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;background:var(--bg)}
 .hrule b{display:block}.hrule p{margin:4px 0 0;font-size:.9rem}
 .adminhome .big.slim>i{display:none}
-#home .tiles #t-admin[hidden]{display:none}
-#home .tiles #t-admin{color:var(--gold)}
+#gnav #t-admin[hidden]{display:none}
+#gnav #t-admin{color:var(--gold)}
 #home .adminhome.hpane{background:linear-gradient(135deg,#1a1240,#3a2a00);color:#fff;padding:14px 16px}
 .chsw{display:flex;overflow-x:auto;scrollbar-width:none;border-radius:16px;gap:6px;flex:none}
 .chsw::-webkit-scrollbar{display:none}
@@ -622,3 +621,23 @@ body:has(#lobby[hidden]) #home .tiles{display:none}
 .gboard{padding:0;margin:8px 0 12px}
 .gboard .row.me{outline:2px solid var(--red);outline-offset:-2px;border-radius:16px}
 #genter{width:100%}
+#gnav[hidden]{display:none!important}
+body:has(#gnav:not([hidden])) .nav{display:none}
+#gnav{z-index:25}
+/* Dans une ligue : les onglets de la ligue en haut, le menu général reste en bas */
+.ltabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px 0 4px;position:sticky;top:0;z-index:15;background:var(--bg);padding:6px 0}
+.ltabs::-webkit-scrollbar{display:none}
+.ltabs a{flex:1 0 auto;text-align:center;white-space:nowrap;padding:10px 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:800;font-size:.92rem;min-height:44px;box-sizing:border-box}
+.ltabs a[aria-current=page]{background:var(--blue);border-color:var(--blue);color:#fff}
+.ltabs a[hidden]{display:none}
+body:not(:has(#gnav:not([hidden]))) .ltabs{display:none}
+/* Retour à l'accueil : pastille fixe en haut à droite */
+#arena #exit{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:40;width:auto!important;min-height:40px;border-radius:999px;padding:0 16px;background:var(--card);color:var(--ink);border:0;box-shadow:0 4px 14px rgba(0,20,90,.2);font-weight:800}
+.lbar .acts #share{grid-column:1/-1}
+.chsw button{position:relative}
+.chsw .tdot{font-style:normal;font-size:10px;font-weight:900;background:var(--red);color:#fff;border-radius:999px;padding:2px 6px;margin-left:6px;vertical-align:middle;animation:pop .35s}
+.ostats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.oscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid var(--line)}
+.oscroll table{border-collapse:collapse;min-width:640px;width:100%;font-size:.85rem}
+.oscroll th,.oscroll td{padding:8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+.oscroll th{position:sticky;top:0;background:var(--bg);font-size:.75rem;text-transform:uppercase;color:var(--mute)}

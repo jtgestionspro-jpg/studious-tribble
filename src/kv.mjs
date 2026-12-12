@@ -91,7 +91,7 @@ export function kvStore(kv){
   },
   async exportAccounts(){
    const out=[];for(const k of await kv.list('A/')){const a=(await kv.get(k))?.data;if(!a)continue;const x=(await kv.get('X/'+a.id))?.data;
-    out.push({email:a.email,first:a.first,last:a.last,optin:a.optin,created:a.created,leagues:x?.leagues.length??0});}
+    out.push({email:a.email,first:a.first,last:a.last,nick:a.nick||'',optin:a.optin,created:a.created,ids:x?.leagues||[],leagues:x?.leagues.length??0});}
    return out.sort((a,b)=>a.created-b.created);
   },
   // Événements

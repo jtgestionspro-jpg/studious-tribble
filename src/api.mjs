@@ -48,7 +48,11 @@ export function sqlStore(db){
    await db.batch([st('DELETE FROM posts WHERE member IN '+mem,id),st('DELETE FROM votes WHERE member IN '+mem,id),st('DELETE FROM entries WHERE member IN '+mem,id),
     st('DELETE FROM members WHERE account=?',id),st('DELETE FROM sessions WHERE account=?',id),st('DELETE FROM accounts WHERE id=?',id)]);
   },
-  exportAccounts:()=>all('SELECT a.email,a.first,a.last,a.nick,a.optin,a.created,(SELECT COUNT(*) FROM members m WHERE m.account=a.id) AS leagues FROM accounts a ORDER BY a.created'),
+  async exportAccounts(){
+   const rows=await all('SELECT a.id,a.email,a.first,a.last,a.nick,a.optin,a.created FROM accounts a ORDER BY a.created'),ms=await all('SELECT account,league FROM members WHERE account IS NOT NULL'),by=new Map();
+   for(const m of ms){if(!by.has(m.account))by.set(m.account,[]);by.get(m.account).push(m.league);}
+   return rows.map(r=>({...r,ids:by.get(r.id)||[],leagues:(by.get(r.id)||[]).length}));
+  },
   members:league=>all('SELECT id,nick,role,created FROM members WHERE league=? ORDER BY created LIMIT 60',league),
   async events(league){return (await all('SELECT * FROM league_events WHERE league=? ORDER BY pos',league)).map(evRow);},
   async event(league,id){return evRow(await one('SELECT * FROM league_events WHERE league=? AND id=?',league,id));},

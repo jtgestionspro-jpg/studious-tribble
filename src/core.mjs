@@ -150,8 +150,11 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    // Liste des joueurs : réservée à l'équipe de l'appli (OWNER_EMAILS).
    if(method==='GET'&&action==='users'){
     if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
-    const rows=await store.exportAccounts();
-    return {status:200,data:{now,users:rows.map(r=>({email:r.email,first:r.first,last:r.last,nick:r.nick||'',optin:!!r.optin,created:Number(r.created),leagues:Number(r.leagues)})).sort((a,b)=>b.created-a.created)}};
+    const rows=await store.exportAccounts(),names=new Map();
+    for(const r of rows)for(const id of r.ids||[])if(!isPub(id)&&!names.has(id)&&names.size<3000)names.set(id,null);
+    for(const id of names.keys()){const l=await store.league(id);names.set(id,l?{name:l.name,bareme:l.bareme||'potes'}:null);}
+    const leagues=[...names].filter(([,l])=>l).map(([id,l])=>({id,name:l.name,rule:l.bareme,players:rows.filter(r=>(r.ids||[]).includes(id)).length}));
+    return {status:200,data:{now,leagues,users:rows.map(r=>{const own=(r.ids||[]).filter(id=>!isPub(id)&&names.get(id));return {email:r.email,first:r.first,last:r.last,nick:r.nick||'',optin:!!r.optin,created:Number(r.created),leagues:own.length,leagueNames:own.map(id=>names.get(id).name),pub:(r.ids||[]).some(isPub)};}).sort((a,b)=>b.created-a.created)}};
    }
    if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,nick:acc.nick||'',optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>!isPub(l.id)).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id;return {...l,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:PUBLIC_NAME},publics:PUBLICS.map(([id,b],i)=>({id,rule:i+1,bareme:b,name:BAR[b].name})),custom:!!opts.customEvents||isOwner(acc)}};
    if(method==='POST'&&action==='account'){

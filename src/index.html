@@ -66,9 +66,9 @@
       <section class="adminhome hpane" data-pane="admin" id="settings" hidden>
         <div class="ah"><i>👑</i><div><b>Administrateur</b><small>Toi seul vois ce menu, avec ton e-mail.</small></div></div>
         <button type="button" class="big admin slim" data-public="admin" id="ownercard"><i>👑</i><small>Toi seul vois cette carte</small><b>Résultats officiels</b><span>Les 12, les 5, le classement et l’heure de clôture : une saisie pour toutes les ligues.</span><em>Saisir les résultats →</em></button>
-        <details class="acct"><summary>👥 Joueurs inscrits, stats et export</summary>
+        <details class="acct" open><summary>📊 Stats : inscrits, ligues, export</summary>
       <section class="ownerbox" id="ownerbox">
-        <h3 class="dh">👥 Les joueurs inscrits</h3>
+        <h3 class="dh">👥 Les inscrits</h3>
         <div class="ostats" id="ostats"></div>
         <label class="sr" for="osearch">Chercher un joueur</label><input id="osearch" type="search" placeholder="Chercher un nom ou un e-mail" autocomplete="off">
         <div class="otable" id="ousers"></div>
@@ -77,14 +77,6 @@
         </details>
       </section>
       <div class="evhead"><b>👑 Miss France 2027</b><span>Ce soir · 21 h 10 · TF1</span></div>
-      <div class="tiles" role="tablist" aria-label="Mes ligues">
-        <button type="button" role="tab" data-htab="mine"><i>🏆</i><b>Mes ligues</b><em id="t-mine" hidden></em></button>
-        <button type="button" role="tab" data-htab="create"><i>➕</i><b>Créer</b></button>
-        <button type="button" role="tab" data-htab="join"><i>🔑</i><b>Rejoindre</b></button>
-        <button type="button" role="tab" data-htab="open"><i>🌍</i><b>Général</b></button>
-        <button type="button" role="tab" data-htab="rules"><i>📜</i><b>Règles</b></button>
-        <button type="button" role="tab" data-htab="admin" id="t-admin" hidden><i>👑</i><b>Admin</b></button>
-      </div>
       <div class="hpane" data-pane="mine"><div id="myleagues"></div></div>
       <div class="hpane" data-pane="create" hidden>
       <form id="enter">
@@ -173,8 +165,9 @@
 <div id="arena" hidden>
 <div class="wrap"><div class="lbar">
   <div><div class="lmode" id="lmode"></div><b id="lname"></b><span class="mute" id="lme"></span><a class="rchip" id="lrule" href="#regles" hidden></a><div class="pubsw" id="pubsw" hidden></div></div>
-  <div class="acts"><button class="btn sm" id="share" type="button">Inviter sur WhatsApp</button><button class="btn ghost sm" id="copy" type="button">Copier le lien</button><label class="lsw" id="lswbox" hidden><span class="sr">Changer de ligue</span><select id="lswitch"></select></label><button class="btn ghost sm" id="exit" type="button">← Accueil</button></div>
+  <div class="acts"><button class="btn sm" id="share" type="button">Inviter sur WhatsApp</button><button class="btn ghost sm" id="copy" type="button">Copier le lien</button><label class="lsw" id="lswbox" hidden><span class="sr">Changer de ligue</span><select id="lswitch"></select></label><button class="btn ghost sm" id="exit" type="button">🏠 Accueil</button></div>
 </div></div>
+<nav class="ltabs" id="ltabs" aria-label="Dans la ligue"><a href="#jouer" data-tab="jouer">🎯 Prono</a><a href="#classement" data-tab="classement">👥 Joueurs</a><a href="#regles" data-tab="regles">📜 Règles</a><a href="#admin" data-tab="admin" id="lt-admin" hidden>⚙️ Réglages</a></nav>
 <nav class="evbar" id="evbar" aria-label="Événements de la ligue" hidden></nav>
 <div class="tick" id="tickbox" aria-hidden="true" hidden><div id="tick"></div></div>
 <main class="wrap">
@@ -365,5 +358,13 @@
 </div></nav>
 </div>
 <footer>Jeu indépendant et gratuit, sans affiliation avec TF1, la Société Miss France ni les organisateurs ou diffuseurs des autres événements.</footer>
+      <nav class="tiles" id="gnav" role="tablist" aria-label="Menu principal" hidden>
+        <button type="button" role="tab" data-htab="mine"><i>🏆</i><b>Mes ligues</b><em id="t-mine" hidden></em></button>
+        <button type="button" role="tab" data-htab="create"><i>➕</i><b>Créer</b></button>
+        <button type="button" role="tab" data-htab="join"><i>🔑</i><b>Rejoindre</b></button>
+        <button type="button" role="tab" data-htab="open"><i>🌍</i><b>Général</b></button>
+        <button type="button" role="tab" data-htab="rules"><i>📜</i><b>Règles</b></button>
+        <button type="button" role="tab" data-htab="admin" id="t-admin" hidden><i>👑</i><b>Admin</b></button>
+      </nav>
 </body>
 </html>
