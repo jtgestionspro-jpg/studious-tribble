@@ -87,25 +87,25 @@ function renderHead(){
  const pub=!!S.data.league.public;
  $('#lmode').textContent=S.demo?'ESSAI LOCAL · RÉSULTATS FICTIFS':(pub?'🏆 COMPÉTITION PUBLIQUE · ':'LIGUE SUR INVITATION · ')+S.data.players+' joueur'+(S.data.players>1?'s':'');
  $('#lname').textContent=pub?'Compétition publique':S.data.league.name;
- $('#pubsw').hidden=!pub||!me?.publics;if(pub&&me?.publics)$('#pubsw').innerHTML='<span>Changer de règle :</span>'+me.publics.map(p=>'<button type="button" data-pubid="'+esc(p.id)+'" aria-pressed="'+(p.id===S.lid)+'">Règle '+p.rule+'</button>').join('');
- {const r=ruleOf(ev);$('#lrule').hidden=!r;if(r)$('#lrule').textContent='📜 Règle '+r.num+' · '+r.name;}$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
- $('#share').hidden=$('#copy').hidden=!!S.demo||pub;
+ $('#pubsw').hidden=true;if(false)$('#pubsw').innerHTML='<span>Changer de règle :</span>'+me.publics.map(p=>'<button type="button" data-pubid="'+esc(p.id)+'" aria-pressed="'+(p.id===S.lid)+'">Règle '+p.rule+'</button>').join('');
+ $('#lrule').hidden=true;$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
+ $('#share').hidden=!!S.demo||pub;$('#copy').hidden=true;$('#chatfab').hidden=S.cur==='salon';
  if(!ev){$('#kick').textContent=S.data.league.name.toUpperCase();$('#evname').textContent='Pas encore d’événement';$('#cd').innerHTML='';}
  else{
   $('#kick').textContent=ev.kick||('PRONOS JUSQU’AU '+fmtDate(ev.lockAt).toUpperCase());
   const m=ev.name.match(/^(.*?)\s*(\d{4})$/);$('#evname').innerHTML=m&&m[1]?esc(m[1])+' <span>'+esc(m[2])+'</span>':esc(ev.name);
   document.title=ev.name+' · Qui l’emporte ?';
  }
- const bar=$('#evbar');bar.hidden=l.length<2;
+ const bar=$('#evbar');bar.hidden=true;
  bar.innerHTML=l.map(e=>{const star=e.global?'⭐ ':'',tag=e.phase==='done'?'terminé':locked(e)?'en cours':'ouvert';return '<button type="button" data-ev="'+esc(e.id)+'" aria-pressed="'+(e.id===ev?.id)+'">'+star+esc(e.name)+'<small>'+tag+'</small></button>';}).join('');
- const tb=$('#tickbox');tb.hidden=!ev?.facts;
+ const tb=$('#tickbox');tb.hidden=true;
  if(ev?.facts&&tb.dataset.ev!==ev.id){tb.dataset.ev=ev.id;const t=ev.facts.map(f=>'<em>LE SAVIEZ-VOUS</em>'+esc(f)).join('');$('#tick').innerHTML=t+t;}
- $('#tab-soiree').hidden=!ev?.votes;$('#rules-mf').hidden=ev?.ref!==MF.id;$('#tab-admin').hidden=!canAdmin();$('#tab-admin-l').textContent=isOwner()?'👑 Admin':'Régie';
+ $('#tab-soiree').hidden=true;$('#rules-mf').hidden=ev?.ref!==MF.id;$('#tab-admin').hidden=!canAdmin();$('#tab-admin-l').textContent=isOwner()?'👑 Admin':'Réglages';
  cd();renderChrono();renderSwitch();
 }
 /** Sélecteur pour passer d'une ligue à l'autre sans revenir à l'accueil. */
 function renderSwitch(){
- const box=$('#lswbox'),l=me?[...(me.publics||[]).map(p=>({id:p.id,name:'🌍 Publique · Règle '+p.rule})),...me.leagues]:[];box.hidden=!!S.demo||l.length<2;if(box.hidden)return;
+ const box=$('#lswbox'),l=me?[...(me.publics||[]).map(p=>({id:p.id,name:'🌍 Publique · Règle '+p.rule})),...me.leagues]:[];box.hidden=true;return;
  $('#lswitch').innerHTML=l.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===S.lid?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
 const clock2=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+pad(m):m)+':'+pad(x);};
@@ -224,7 +224,7 @@ function renderPlay(){
 
 /* ---------- Classement ---------- */
 function renderBoard(){
- const many=events().length>1;$('#seg').hidden=!many;if(!many)S.season=false;
+ $('#seg').hidden=true;S.season=false;
  document.querySelectorAll('[data-season]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.season===+S.season)));
  if(S.season||!E()){
   const {events:n,rows}=S.data.season;
@@ -236,15 +236,16 @@ function renderBoard(){
  }
  const ev=E(),r=ev.results,res=hasRes(ev),rows=board(ev);
  const ready=rows.filter(x=>x.ready).length;
- $('#lb-sub').textContent=ready+' prono'+(ready>1?'s':'')+' sur '+rows.length+' joueur'+(rows.length>1?'s':'')+' · '+ev.name+(res?' · en direct':' · on attend le show');
+ $('#lb-sub').textContent=rows.length+' joueur'+(rows.length>1?'s':'')+' dans la ligue · '+ready+' prono'+(ready>1?'s':'')+' validé'+(ready>1?'s':'')+(res?' · points en direct':locked(ev)?' · pronos dévoilés':' · pronos dévoilés à '+hhmm(ev.lockAt));
  $('#podium').innerHTML=res&&ready?'<div class="podium">'+rows.filter(x=>x.ready).slice(0,3).map((x,i)=>'<div class="p'+(i+1)+'">'+av(x.nick,x.id)+'<b>'+esc(x.nick)+'</b><span class="blk">'+x.pts+'</span></div>').join('')+'</div>':'';
  if(isSel(ev))$('#res').innerHTML=res?'<b>Le vrai podium</b> <span class="mute">· '+r.qual.length+'/'+ev.n+' '+esc(ev.qual)+' annoncés</span><ol>'+ev.slots.map((sl,i)=>'<li>'+esc(sl)+' : '+(r.rank[i]?'<b>'+esc(label(r.rank[i]))+'</b>':'<span class="mute">suspense…</span>')+'</li>').join('')+'</ol>':'<b>Pas encore de résultats</b><div class="mute">Les points tombent pendant le direct, au fil des annonces.</div>';
  else $('#res').innerHTML=res?'<b>Les résultats</b><ol>'+ev.qs.map(q=>{const o=q.o.find(x=>x[0]===r.ans[q.id]);return '<li>'+esc(q.t)+' : '+(o?'<b>'+esc(o[1])+'</b>':'<span class="mute">suspense…</span>')+'</li>';}).join('')+'</ol>':'<b>Pas encore de résultats</b><div class="mute">Les points tombent au fil des annonces.</div>';
+ $('#lb').classList.toggle('nores',!res);
  $('#lb').innerHTML=rows.map(x=>{
   let sub,det='';
-  if(!x.ready)sub='Pas encore de prono';
+  if(!x.ready)sub='⏳ Pas encore de prono';
   else if(res)sub=x.parts.filter((y,j)=>j===0||y[1]).map(y=>esc(y[0])+' '+y[1]+' pts').join(' · ')+(x.perfect?' · PODIUM PARFAIT':'')+(isSel(ev)&&x.miss?' · avait '+esc(ev.win)+' ♛':'');
-  else sub=x.data?'Prono validé':'Prono secret jusqu’à la clôture';
+  else sub='✓ Prono validé'+(locked(ev)?'':' · dévoilé à '+hhmm(ev.lockAt));
   if(x.data&&locked(ev)){
    if(isSel(ev)){
     const pod=ev.pre?(x.data.rank||[]):[];
@@ -301,15 +302,15 @@ const hm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-d
 /** Pastille du nombre de messages non lus, sur l'onglet Chat. */
 function renderUnread(){
  const posts=S.data?.posts||[],b=$('#unread');
- if(S.cur==='salon'&&!document.hidden){const last=posts[posts.length-1];if(last)store.set(seenKey(),String(last.created));b.hidden=true;return;}
+ if(S.cur==='salon'&&!document.hidden){const last=posts[posts.length-1];if(last)store.set(seenKey(),String(last.created));b.hidden=$('#unread2').hidden=true;return;}
  const seen=+(store.get(seenKey())||0),n=posts.filter(p=>p.member!==S.data.me.id&&p.created>seen).length;
- b.hidden=!n;b.textContent=n>9?'9+':String(n);
+ b.hidden=!n;b.textContent=n>9?'9+':String(n);const b2=$('#unread2');b2.hidden=b.hidden;b2.textContent=b.textContent;
 }
 /** Forum affiché : celui de la ligue, ou le forum général de l'appli. */
 const forumMode=()=>!!me?.public&&!S.demo&&(S.data.league?.public?S.lid!==me.public.id:S.chat==='forum');
 function renderChat(){
  const fm=forumMode(),posts=(fm?S.forum?.posts:S.data.posts)||[],meId=fm?S.forum?.me:S.data.me.id,box=$('#posts');
- $('#chsw').hidden=!!S.data.league?.public||!!S.demo||!me?.public;
+ $('#chsw').hidden=true;S.chat='league';
  document.querySelectorAll('[data-chat]').forEach(b=>b.setAttribute('aria-selected',String((b.dataset.chat==='forum')===fm)));
  const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<80,lastId=box.dataset.last||'',newLast=posts[posts.length-1]?.id||'';
  const pub=!!S.data.league?.public||fm;$('#chat-title').textContent=pub?'Le forum général de Qui l’emporte ?':'Le forum de « '+S.data.league.name+' »';
@@ -415,15 +416,26 @@ function readEd(){
  out.def=def;return out;
 }
 const phaseList=ev=>ev.format==='q'?[['open','Pronos ouverts'],['show','Pronos fermés'],['done','Terminé']]:[['open','Pronos ouverts'],['show','Émission en cours'],...(ev.second?[['second',ev.bareme==='potes'?'Ouvrir l’étape 2':'Ouvrir la 2e chance'],['show2',ev.bareme==='potes'?'Fermer l’étape 2':'Fermer la 2e chance']]:[]),['done','Soirée terminée']];
+/** Réglages d'une ligue : sa règle, son code d'invitation. Pas de liste d'événements. */
+function renderRuleBox(){
+ const ev=E(),pub=!!S.data.league.public,box=$('#rulebox'),x=invite(),parts=[];
+ if(!pub&&isAdmin()&&ev&&isSel(ev)&&ev.global){
+  const open=!locked(ev)&&ev.phase==='open';
+  parts.push('<h3 class="dh">📜 Règle de ta ligue</h3><p class="mute">'+(open?'Tu peux la changer jusqu’à '+hhmm(ev.lockAt)+'. Tous les membres la voient dans l’onglet Règles.':'Miss France a commencé : la règle ne change plus.')+'</p><select data-lrule'+(open?'':' disabled')+'>'+Object.entries(BAR).map(([k,b],i)=>'<option value="'+k+'"'+(k===ev.bareme?' selected':'')+'>Règle '+(i+1)+' · '+esc(b.name)+'</option>').join('')+'</select>');
+ }
+ if(!pub&&x)parts.push('<h3 class="dh">📨 Inviter dans la ligue</h3><p>Code : <b class="code">'+esc(x.code)+'</b></p><div class="acts"><button class="btn sm" type="button" data-inv="wa">Inviter sur WhatsApp</button><button class="btn ghost sm" type="button" data-inv="copy">Copier le lien</button></div>');
+ if(ev&&!canManage(ev))parts.push('<p class="mute">⭐ Les résultats de '+esc(ev.name)+' sont saisis par l’équipe de Qui l’emporte ? pour toutes les ligues : tu n’as rien à faire, profite de la soirée !</p>');
+ box.hidden=!parts.length;box.innerHTML=parts.join('');
+}
 function renderAdmin(){
- if(!canAdmin())return;renderEvAdmin();
+ if(!canAdmin())return;renderEvAdmin();renderRuleBox();
  const ev=E(),mine=canManage(ev);
  // Admin de l'appli sur un événement officiel : les résultats et le chrono passent en tête, valables pour toutes les ligues.
  const top=isOwner()&&!!ev?.global,pub=!!S.data.league.public;
  $('#adminhead').hidden=!top;
  if(top)$('#adminhead').innerHTML='<small>Administration de Qui l’emporte ?</small><b>👑 Admin · '+esc(ev.name)+'</b><p>Ce que tu saisis ici (heure de clôture, 12 qualifiées, 5 finalistes, classement) s’applique <b>à toutes les ligues de l’appli</b>, quelle que soit leur règle. Tu peux corriger à tout moment, même après la fin : les points sont recalculés partout.</p>';
  (top?$('#ownertop'):$('#leaguepart')).after($('#sharedpart'));
- $('#leaguepart').hidden=top&&pub;
+ $('#leaguepart').hidden=true;$('#ownertop').after($('#sharedpart'));
  $('#regie-h').textContent=top?'Réglages de cette ligue':'Régie';$('#regie-p').textContent=top?'Ses événements et sa règle de jeu. Les résultats officiels se saisissent plus haut.':'Toi seul vois cet onglet. Ce que tu touches ici s\'affiche chez tous les membres de la ligue.';$('#resbox').hidden=!ev||!mine;$('#clubnote').hidden=!ev||mine;
  if(ev&&!mine)$('#clubnote').innerHTML='<b>⭐ '+esc(ev.name)+' est un événement officiel.</b><p class="mute">Il est joué dans toutes les ligues. L’équipe de Qui l’emporte ? règle le chrono et saisit les résultats pour tout le monde : tu n’as rien à faire, profite de la soirée !</p>';
  renderChronoAdm(mine?ev:null);if(!ev||!mine)return;
@@ -503,7 +515,8 @@ function rUndo(){
 /* ---------- Rendu et onglets ---------- */
 const views=['jouer','soiree','classement','salon','regles','admin'];
 function route(){
- let h=location.hash.slice(1);if(!views.includes(h)||(h==='admin'&&!canAdmin())||(h==='soiree'&&!E()?.votes))h='jouer';
+ let h=location.hash.slice(1);if(!views.includes(h)||(h==='admin'&&!canAdmin())||h==='soiree')h='jouer';
+ if(h!=='salon')S.back=h;
  S.cur=h;views.forEach(v=>{$('#v-'+v).hidden=v!==h;const t=document.querySelector('.nav [data-tab="'+v+'"]');if(t)t.setAttribute('aria-current',v===h?'page':'false');});
 }
 function render(){
@@ -524,14 +537,14 @@ function authTab(t){for(const k of ['signup','login']){$('#'+k).hidden=k!==t;$('
 function setSession(t){session=t;store.set(KEY,t||null);}
 function renderLobby(){
  $('#auth').hidden=!!me;$('#home').hidden=!me;$('#landing').hidden=!!me;$('.intro').hidden=!me;renderHead();if(!me)return;
- const a=me.account;$('#hello').textContent='👇 Ton premier événement';
+ const a=me.account;
  $('#acct-mail').textContent='Connecté avec '+a.email;
  $('#pubr').innerHTML=(me.publics||[]).map(p=>'<button type="button" data-pubid="'+esc(p.id)+'"><b>Règle '+p.rule+'</b><span>'+esc(p.name)+'</span></button>').join('');
- $('#ownerbox').hidden=!a.owner;$('#ownercard').hidden=!a.owner;if(a.owner&&!S.users)loadUsers();
+ $('#settings').hidden=!a.owner;if(a.owner&&!S.users)loadUsers();
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-optin').checked=a.optin;}
  const seen=id=>+(store.get('couronnes.seen.'+id)||0),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l’instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':dayOf(t);};
  const unread=l=>!!l.last&&!l.last.mine&&l.last.at>seen(l.id);
- $('#myleagues').innerHTML=me.leagues.length?'<h2 class="dh">🏆 Mes ligues'+(me.leagues.some(unread)?' <span class="nbadge on">'+me.leagues.filter(unread).length+'</span>':'')+'</h2><div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Prono · Classement · Forum →</span></button>';}).join('')+'</div>':'';
+ $('#myleagues').innerHTML=me.leagues.length?'<h3 class="dh">🏆 Mes ligues'+(me.leagues.some(unread)?' <span class="nbadge on">'+me.leagues.filter(unread).length+'</span>':'')+'</h3><div class="myl">'+me.leagues.map(l=>{const u=unread(l);return '<button type="button" class="mylg'+(u?' new':'')+'" data-league="'+esc(l.id)+'"><span class="mt"><b>'+esc(l.name)+'</b>'+(u?'<em class="dot">Nouveau</em>':'')+'</span><small>'+(l.role==='admin'?'👑 Tu organises':'Joueur')+' · '+esc(l.nick)+'</small>'+(l.last?'<span class="lm">💬 '+(l.last.mine?'Toi':esc(l.last.nick))+' : '+esc(l.last.body)+' <i>'+esc(ago(l.last.at))+'</i></span>':'<span class="lm mute">Pas encore de message</span>')+'<span class="go">Entrer · joueurs, pronos, forum →</span></button>';}).join('')+'</div>':'';
  $('#rule-desc').textContent=BAR[$('[name=rule]:checked')?.value||'potes'].desc;
 }
 async function loadMe(){
@@ -733,6 +746,11 @@ $('#delf').addEventListener('submit',async e=>{
 });
 $('#demo').addEventListener('click',()=>startDemo().catch(err=>say(err.message,true)));
 $('#exit').addEventListener('click',exit);
+$('#chatfab').addEventListener('click',()=>{location.hash='salon';});
+$('#chclose').addEventListener('click',()=>{location.hash=S.back||'jouer';});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-inv]');if(!b)return;const x=invite();if(!x)return;
+ if(b.dataset.inv==='wa'){$('#share').click();return;}
+ try{await navigator.clipboard.writeText(x.url);say('Lien copié. Code : '+x.code+'.');}catch{say('Voici ton lien : '+x.url+' (code '+x.code+')');}});
 $('#lswitch').addEventListener('change',e=>{if(e.target.value&&e.target.value!==S.lid)enter(e.target.value);});
 $('#copy').addEventListener('click',async()=>{const x=invite();if(!x)return;try{await navigator.clipboard.writeText(x.url);say('Lien de la ligue copié. Tu peux aussi donner le code '+x.code+'.');}catch{say('Voici ton lien : '+x.url+' (code '+x.code+')',false,true);}});
 $('#share').addEventListener('click',()=>{const x=invite();if(x)window.open('https://wa.me/?text='+encodeURIComponent(x.msg),'_blank','noopener,noreferrer');});
