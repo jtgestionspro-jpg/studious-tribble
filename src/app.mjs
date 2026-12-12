@@ -553,7 +553,7 @@ async function loadGBoard(){
  try{const d=await call('GET','state',{league:id});if(job!==S.gjob)return;
   const r=d.events.find(x=>x.global)||d.events[0],rows0=(r&&d.boards[r.id])||[],rows=pub?rows0.filter(x=>x.ready):rows0;
   const res=rows.some(x=>x.pts>0);
-  const rl=BAR[d.league?.bareme]?.name;$('#gsub').textContent=pub?(rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono dans la ligue générale'+(rl?' · règle '+rl:''):'Personne n’a encore de prono dans la ligue générale.'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue'+(rl?' · règle '+rl:'');
+  const rl=BAR[d.league?.bareme]?.name;$('#gsub').textContent=pub?(rows.length>=100?'Les 100 premiers sur '+d.players+' joueurs de la ligue générale'+(rl?' · règle '+rl:''):rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono dans la ligue générale'+(rl?' · règle '+rl:''):'Personne n’a encore de prono dans la ligue générale.'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue'+(rl?' · règle '+rl:'');
   $('#gboard').classList.toggle('nores',!res);
   $('#gboard').innerHTML=rows.map((x,i)=>'<li class="row'+(x.id===d.me?.id?' me':'')+'"><div class="top"><span class="rk">'+(res?x.rank:i+1)+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===d.me?.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+(x.ready?'✓ Prono validé':'⏳ Pas encore de prono')+'</div></div><span class="pts">'+(x.pts||0)+'<small>pts</small></span></div></li>').join('');
  }catch(e){if(job===S.gjob)$('#gsub').textContent=e.message;}

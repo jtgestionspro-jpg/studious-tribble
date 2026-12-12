@@ -113,7 +113,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    for(const [k] of ev.votes){const c=v.data?.[k];if(!ev.by[c])continue;const t=(tally[ev.id]??={})[k]??={};t[c]=(t[c]||0)+1;}
    if(v.member===m.id)mine[ev.id]=v.data;}
   // Compétition publique : on n'envoie que le haut du classement, plus sa propre ligne.
-  const cut=rows=>pub?rows.filter((r,i)=>i<PUBLIC_TOP||r.id===m.id):rows;
+  const cut=rows=>pub?rows.map((r,i)=>[r,i]).sort((a,b)=>(b[0].ready?1:0)-(a[0].ready?1:0)||a[1]-b[1]).map(x=>x[0]).filter((r,i)=>i<PUBLIC_TOP||r.id===m.id):rows;
   return {now,league:pub?{id:m.league,name:m.league===GLOBAL?'Ligue générale':PUBLIC_NAME,invite:null,public:true,bareme:lb}:{id:league.id,name:league.name,invite:league.invite,bareme:lb||'potes'},me:{id:m.id,nick:m.nick,role:m.role,owner:isOwner(acc)},players:members.length,
    events:rows.filter(r=>evs.some(e=>e.id===r.id)).map(r=>({id:r.id,ref:r.ref||null,def:r.def,bareme:r.bareme,lockAt:r.lockAt,phase:r.phase,results:r.results,rev:r.rev,pos:r.pos,global:r.league===GLOBAL})),
    mine:Object.fromEntries(evs.map(ev=>[ev.id,E.get(m.id+'|'+ev.id)||null])),

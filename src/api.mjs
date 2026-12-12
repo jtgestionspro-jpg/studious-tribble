@@ -54,7 +54,7 @@ export function sqlStore(db){
    for(const m of ms){if(!by.has(m.account))by.set(m.account,[]);by.get(m.account).push(m.league);}
    return rows.map(r=>({...r,ids:by.get(r.id)||[],leagues:(by.get(r.id)||[]).length}));
   },
-  members:league=>all('SELECT id,nick,role,created FROM members WHERE league=? ORDER BY created LIMIT 60',league),
+  members:league=>all('SELECT id,nick,role,created FROM members WHERE league=? ORDER BY created LIMIT 100000',league),
   async events(league){return (await all('SELECT * FROM league_events WHERE league=? ORDER BY pos',league)).map(evRow);},
   async event(league,id){return evRow(await one('SELECT * FROM league_events WHERE league=? AND id=?',league,id));},
   async putEvent(e,rev){
