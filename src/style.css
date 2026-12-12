@@ -913,3 +913,8 @@ body.forum-open #gnav{z-index:80}
 .pk.on{background:#22a55a;border-color:#1b8a4a;color:#fff}
 .pk:disabled{opacity:.6;cursor:default}
 #hm-save.wait{background:#9aa3bf;box-shadow:none}
+/* V34 top 5 validé */
+.t5{display:inline-block;border-radius:8px;padding:1px 7px;font-weight:800;font-size:.78rem;margin-right:4px}
+.t5.ok{background:#e3f7ea;color:#16803f}.t5.no{background:#fff1e0;color:#a35a00}
+.q12{margin:4px 0;line-height:1.9}.q12 span{display:inline-block;border-radius:8px;padding:0 6px;margin:1px 2px;background:var(--bg);font-size:.82rem}
+.q12 .q12ok{background:#e3f7ea;color:#16803f;font-weight:800}.q12 .q12no{opacity:.55;text-decoration:line-through}

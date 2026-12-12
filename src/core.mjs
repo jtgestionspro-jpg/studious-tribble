@@ -204,7 +204,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    mine:Object.fromEntries(evs.map(ev=>[ev.id,E.get(m.id+'|'+ev.id)||null])),
    // Les pronos des autres restent secrets jusqu'à la clôture de l'événement.
    roster:!pub&&m.role==='admin'?members.map(x=>({id:x.id,nick:x.nick,role:x.role})):undefined,
-   boards:Object.fromEntries(boards.map(({ev,rows,precut})=>[ev.id,(precut?rows:cut(rows)).map(r=>({id:r.id,nick:r.nick,ready:r.ready,pts:r.pts,parts:r.parts,rank:r.rank,miss:r.miss,hits:r.hits,perfect:!!r.perfect,data:r.id===m.id||isLocked(ev,now)?r.data:null}))])),
+   boards:Object.fromEntries(boards.map(({ev,rows,precut})=>[ev.id,(precut?rows:cut(rows)).map(r=>({id:r.id,nick:r.nick,ready:r.ready,sec:!!(r.data?.second||[]).some(Boolean),pts:r.pts,parts:r.parts,rank:r.rank,miss:r.miss,hits:r.hits,perfect:!!r.perfect,data:r.id===m.id||isLocked(ev,now)?r.data:null}))])),
    season:season(boards),votes:{tally,mine},posts:posts.map(p=>({id:p.id,member:p.member,nick:p.nick,body:p.body,created:p.created})).reverse()};
  }
  return async function exec(method,action,body={},token=''){

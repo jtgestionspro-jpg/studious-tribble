@@ -300,8 +300,8 @@ function renderBoard(){
   return;
  }
  const ev=E(),r=ev.results,res=hasRes(ev),rows=board(ev);
- const ready=rows.filter(x=>x.ready).length;
- $('#lb-sub').textContent=(S.data.players||rows.length)+' joueur'+((S.data.players||rows.length)>1?'s':'')+' dans la ligue · '+ready+' prono'+(ready>1?'s':'')+' validé'+(ready>1?'s':'')+(res?' · points en direct':locked(ev)?' · pronos dévoilés':' · pronos dévoilés à '+hhmm(ev.lockAt));
+ const ready=rows.filter(x=>x.ready).length,t2=isSel(ev)&&ev.second&&r.qual.length===ev.n,nsec=rows.filter(x=>x.sec).length;
+ $('#lb-sub').textContent=(S.data.players||rows.length)+' joueur'+((S.data.players||rows.length)>1?'s':'')+' dans la ligue · '+ready+' prono'+(ready>1?'s':'')+' validé'+(ready>1?'s':'')+(res?' · points en direct':locked(ev)?' · pronos dévoilés':' · pronos dévoilés à '+hhmm(ev.lockAt))+(t2?' · top 5 validé : '+nsec+'/'+rows.length:'');
  $('#podium').innerHTML=res&&ready?'<div class="podium">'+rows.filter(x=>x.ready).slice(0,3).map((x,i)=>'<div class="p'+(i+1)+'">'+av(x.nick,x.id)+'<b>'+esc(x.nick)+'</b><span class="blk">'+x.pts+'</span></div>').join('')+'</div>':'';
  if(isSel(ev))$('#res').innerHTML=res?'<b>Le vrai podium</b> <span class="mute">· '+r.qual.length+'/'+ev.n+' '+esc(ev.qual)+' annoncés</span><ol>'+ev.slots.map((sl,i)=>'<li>'+esc(sl)+' : '+(r.rank[i]?'<b>'+esc(label(r.rank[i]))+'</b>':'<span class="mute">suspense…</span>')+'</li>').join('')+'</ol>':'<b>Pas encore de résultats</b><div class="mute">Les points tombent pendant le direct, au fil des annonces.</div>';
  else $('#res').innerHTML=res?'<b>Les résultats</b><ol>'+ev.qs.map(q=>{const o=q.o.find(x=>x[0]===r.ans[q.id]);return '<li>'+esc(q.t)+' : '+(o?'<b>'+esc(o[1])+'</b>':'<span class="mute">suspense…</span>')+'</li>';}).join('')+'</ol>':'<b>Pas encore de résultats</b><div class="mute">Les points tombent au fil des annonces.</div>';
@@ -314,10 +314,11 @@ function renderBoard(){
   if(x.data&&locked(ev)){
    if(isSel(ev)){
     const pod=ev.pre?(x.data.rank||[]):[];
-    det='<details><summary>Voir son prono</summary>'+pod.map((id,j)=>'<div>'+(j===0?'♛ ':(j+1)+'. ')+esc(label(id,ev))+'</div>').join('')+((x.data.second||[]).some(Boolean)?'<div style="margin-top:6px"><b>'+(ev.pre?'2e chance':'Finalistes')+' :</b> '+x.data.second.map((id,j)=>(j===0?'♛ ':(j+1)+'. ')+esc(first(id,ev))).join(' · ')+'</div>':'')+'<div class="mute" style="margin-top:4px">'+esc(ev.qual)+' : '+(x.data.qual||[]).map(id=>esc(first(id,ev))).join(', ')+'</div></details>';
+    const q12=(x.data.qual||[]).filter(Boolean),ann=r.qual;
+    det='<details><summary>Voir son prono</summary>'+(q12.length?'<div class="q12"><b>Ses '+q12.length+' :</b> '+q12.map(id=>'<span class="'+(ann.length?(ann.includes(id)?'q12ok':'q12no'):'')+'">'+(ann.length&&ann.includes(id)?'✓ ':'')+esc(nm(id,ev))+'</span>').join(' ')+'</div>':'')+pod.map((id,j)=>'<div>'+(j===0?'♛ ':(j+1)+'. ')+esc(label(id,ev))+'</div>').join('')+((x.data.second||[]).some(Boolean)?'<div style="margin-top:6px"><b>'+(ev.pre?'2e chance':'Finalistes')+' :</b> '+x.data.second.map((id,j)=>(j===0?'♛ ':(j+1)+'. ')+esc(nm(id,ev))).join(' · ')+'</div>':'')+'</details>';
    }else det='<details><summary>Voir son prono</summary>'+ev.qs.map(q=>{const o=q.o.find(z=>z[0]===x.data.ans?.[q.id]);return '<div>'+esc(q.t)+' : '+(o?esc(o[1]):'—')+'</div>';}).join('')+'</details>';
   }
-  return '<li class="row"><div class="top"><span class="rk">'+(res&&x.ready?x.rank:'')+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===S.data.me.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+sub+'</div></div><span class="pts">'+(res&&x.ready?x.pts+'<small>pts</small>':'')+'</span></div>'+det+'</li>';
+  return '<li class="row"><div class="top"><span class="rk">'+(res&&x.ready?x.rank:'')+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===S.data.me.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+(t2?(x.sec?'<span class="t5 ok">✅ Top 5 validé</span> ':'<span class="t5 no">⏳ Top 5 pas encore validé</span> '):'')+sub+'</div></div><span class="pts">'+(res&&x.ready?x.pts+'<small>pts</small>':'')+'</span></div>'+det+'</li>';
  }).join('');
 }
 
@@ -710,7 +711,7 @@ async function loadGBoard(){
   const res=rows.some(x=>x.pts>0);
   const rl=BAR[d.league?.bareme]?.name;{const g=$('#grx');if(g.dataset.k!==(d.league?.bareme||'')){g.dataset.k=d.league?.bareme||'';g.innerHTML=ruleX(d.league?.bareme,{mini:true});}}$('#gsub').textContent=pub?(rows.length>=100?'Les 100 premiers sur '+d.players+' joueurs de la ligue générale'+(rl?' · règle '+rl:''):rows.length?rows.length+' joueur'+(rows.length>1?'s':'')+' avec un prono dans la ligue générale'+(rl?' · règle '+rl:''):'Personne n’a encore de prono dans la ligue générale.'):rows.length+' joueur'+(rows.length>1?'s':'')+' dans ta ligue'+(rl?' · règle '+rl:'');
   $('#gboard').classList.toggle('nores',!res);
-  $('#gboard').innerHTML=rows.map((x,i)=>'<li class="row'+(x.id===d.me?.id?' me':'')+'"><div class="top"><span class="rk">'+(res?x.rank:i+1)+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===d.me?.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+(x.ready?'✓ Prono validé':'⏳ Pas encore de prono')+'</div></div><span class="pts">'+(x.pts||0)+'<small>pts</small></span></div></li>').join('');
+  $('#gboard').innerHTML=rows.map((x,i)=>'<li class="row'+(x.id===d.me?.id?' me':'')+'"><div class="top"><span class="rk">'+(res?x.rank:i+1)+'</span>'+av(x.nick,x.id)+'<div><div class="nm">'+esc(x.nick)+(x.id===d.me?.id?' <span class="mute">(toi)</span>':'')+'</div><div class="sub">'+((r?.results?.qual||[]).length>=12?(x.sec?'<span class="t5 ok">✅ Top 5 validé</span>':'<span class="t5 no">⏳ Top 5 pas encore validé</span>'):(x.ready?'✓ Prono validé':'⏳ Pas encore de prono'))+'</div></div><span class="pts">'+(x.pts||0)+'<small>pts</small></span></div></li>').join('');
  }catch(e){if(job===S.gjob)$('#gsub').textContent=e.message;}
 }
 document.addEventListener('click',e=>{const g=e.target.closest('[data-gsel]');if(!g)return;S.gsel=g.dataset.gsel;renderGFilt();loadGBoard();});
