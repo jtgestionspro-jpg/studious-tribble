@@ -492,3 +492,9 @@ body.land #auth{box-shadow:0 14px 40px rgba(22,55,212,.22);border:2px solid colo
 .lrule b{font:700 24px/1.15 var(--fd)}
 .lrule span{font-weight:700;font-size:14px}
 .lrule em{font-style:normal;font-weight:800;font-size:13px;opacity:.85}
+.adminhead{display:grid;gap:6px;padding:18px;border-radius:var(--r);background:linear-gradient(135deg,#1a1a2e,#3a2a6e);color:#fff;margin-bottom:16px;box-shadow:0 10px 26px rgba(0,0,0,.25)}
+.adminhead[hidden]{display:none}
+.adminhead small{font:900 11px var(--fb);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.adminhead b{font:700 26px/1.1 var(--fd)}.adminhead p{margin:0;font-weight:600;font-size:14px;opacity:.95}.adminhead p b{font:inherit;font-weight:900;color:var(--gold)}
+.big.admin{background:linear-gradient(135deg,#1a1a2e,#3a2a6e);border:2px solid var(--gold)}
+#leaguepart[hidden]{display:none}

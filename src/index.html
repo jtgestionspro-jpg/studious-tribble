@@ -86,6 +86,7 @@
         </div>
         <button type="button" class="big forum" data-public="salon"><i>💬</i><small>Tous les joueurs de l’appli</small><b>Le forum</b><span>Discute, chambre, partage tes pronos.</span><em>Ouvrir le forum →</em></button>
         <button type="button" class="big share" data-shareapp><i>📣</i><small>Plus on est de fous…</small><b>Invite tes amis</b><span>Envoie le lien de l’appli sur WhatsApp : ils créent leur compte en 30 secondes.</span><em>Partager le lien →</em></button>
+        <button type="button" class="big admin" data-public="admin" id="ownercard" hidden><i>👑</i><small>Toi seul vois cette carte</small><b>Admin de l’appli</b><span>Saisis les résultats et l’heure de clôture de Miss France 2027 : ça s’applique à toutes les ligues.</span><em>Ouvrir l’admin →</em></button>
         <div class="big soon"><i>✨</i><small>Bientôt</small><b>Crée tes propres pronos</b><span>Matchs, soirées télé, défis entre potes… avec tes règles à toi.</span><em class="tag">Bientôt disponible</em></div>
       </div>
       <section class="ownerbox" id="ownerbox" hidden>
@@ -260,8 +261,11 @@
 </section>
 
 <section id="v-admin" hidden>
-  <h2>Régie</h2>
-  <p class="mute">Toi seul vois cet onglet. Ce que tu touches ici s'affiche chez tous les membres de la ligue.</p>
+  <div class="adminhead" id="adminhead" hidden></div>
+  <div id="ownertop"></div>
+  <div id="leaguepart">
+  <h2 id="regie-h">Régie</h2>
+  <p class="mute" id="regie-p">Toi seul vois cet onglet. Ce que tu touches ici s'affiche chez tous les membres de la ligue.</p>
   <h3>Les événements de la ligue</h3>
   <div class="evl" id="evl"></div>
   <div class="clubnote" id="soonbox" hidden><b>✨ Bientôt : crée tes propres pronos</b><p class="mute">Tu pourras bientôt ajouter tes propres événements (matchs, soirées télé, défis) avec tes règles. Pour l’instant, ta ligue joue les événements officiels de Qui l’emporte ?, à commencer par Miss France 2027.</p></div>
@@ -294,6 +298,8 @@
   </form>
 
   <div class="clubnote" id="clubnote" hidden></div>
+  </div>
+  <div id="sharedpart">
   <div class="chronoadm" id="chronoadm"></div>
   <div id="resbox">
   <h3 style="margin-top:28px">Résultats de <span id="adm-ev"></span></h3>
@@ -319,6 +325,7 @@
   <p id="amsg" style="font-weight:700"></p>
   </details>
   </div>
+  </div>
 </section>
 </main>
 
@@ -328,7 +335,7 @@
   <a href="#classement" data-tab="classement"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/></svg>Classement</a>
   <a href="#salon" data-tab="salon"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat<span class="nbadge" id="unread" hidden></span></a>
   <a href="#regles" data-tab="regles"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>Règles</a>
-  <a href="#admin" data-tab="admin" id="tab-admin" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Régie</a>
+  <a href="#admin" data-tab="admin" id="tab-admin" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span id="tab-admin-l">Régie</span></a>
 </div></nav>
 </div>
 <footer>Jeu indépendant et gratuit, sans affiliation avec TF1, la Société Miss France ni les organisateurs ou diffuseurs des autres événements.</footer>

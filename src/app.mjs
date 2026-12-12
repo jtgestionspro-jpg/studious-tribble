@@ -99,7 +99,7 @@ function renderHead(){
  bar.innerHTML=l.map(e=>{const star=e.global?'⭐ ':'',tag=e.phase==='done'?'terminé':locked(e)?'en cours':'ouvert';return '<button type="button" data-ev="'+esc(e.id)+'" aria-pressed="'+(e.id===ev?.id)+'">'+star+esc(e.name)+'<small>'+tag+'</small></button>';}).join('');
  const tb=$('#tickbox');tb.hidden=!ev?.facts;
  if(ev?.facts&&tb.dataset.ev!==ev.id){tb.dataset.ev=ev.id;const t=ev.facts.map(f=>'<em>LE SAVIEZ-VOUS</em>'+esc(f)).join('');$('#tick').innerHTML=t+t;}
- $('#tab-soiree').hidden=!ev?.votes;$('#rules-mf').hidden=ev?.ref!==MF.id;$('#tab-admin').hidden=!canAdmin();
+ $('#tab-soiree').hidden=!ev?.votes;$('#rules-mf').hidden=ev?.ref!==MF.id;$('#tab-admin').hidden=!canAdmin();$('#tab-admin-l').textContent=isOwner()?'👑 Admin':'Régie';
  cd();renderChrono();renderSwitch();
 }
 /** Sélecteur pour passer d'une ligue à l'autre sans revenir à l'accueil. */
@@ -411,10 +411,17 @@ function readEd(){
 const phaseList=ev=>ev.format==='q'?[['open','Pronos ouverts'],['show','Pronos fermés'],['done','Terminé']]:[['open','Pronos ouverts'],['show','Émission en cours'],...(ev.second?[['second',ev.bareme==='potes'?'Ouvrir l’étape 2':'Ouvrir la 2e chance'],['show2',ev.bareme==='potes'?'Fermer l’étape 2':'Fermer la 2e chance']]:[]),['done','Soirée terminée']];
 function renderAdmin(){
  if(!canAdmin())return;renderEvAdmin();
- const ev=E(),mine=canManage(ev);$('#resbox').hidden=!ev||!mine;$('#clubnote').hidden=!ev||mine;
+ const ev=E(),mine=canManage(ev);
+ // Admin de l'appli sur un événement officiel : les résultats et le chrono passent en tête, valables pour toutes les ligues.
+ const top=isOwner()&&!!ev?.global,pub=!!S.data.league.public;
+ $('#adminhead').hidden=!top;
+ if(top)$('#adminhead').innerHTML='<small>Administration de Qui l’emporte ?</small><b>👑 Admin · '+esc(ev.name)+'</b><p>Ce que tu saisis ici (heure de clôture, 12 qualifiées, 5 finalistes, classement) s’applique <b>à toutes les ligues de l’appli</b>, quelle que soit leur règle. Tu peux corriger à tout moment, même après la fin : les points sont recalculés partout.</p>';
+ (top?$('#ownertop'):$('#leaguepart')).after($('#sharedpart'));
+ $('#leaguepart').hidden=top&&pub;
+ $('#regie-h').textContent=top?'Réglages de cette ligue':'Régie';$('#regie-p').textContent=top?'Ses événements et sa règle de jeu. Les résultats officiels se saisissent plus haut.':'Toi seul vois cet onglet. Ce que tu touches ici s\'affiche chez tous les membres de la ligue.';$('#resbox').hidden=!ev||!mine;$('#clubnote').hidden=!ev||mine;
  if(ev&&!mine)$('#clubnote').innerHTML='<b>⭐ '+esc(ev.name)+' est un événement officiel.</b><p class="mute">Il est joué dans toutes les ligues. L’équipe de Qui l’emporte ? règle le chrono et saisit les résultats pour tout le monde : tu n’as rien à faire, profite de la soirée !</p>';
  renderChronoAdm(mine?ev:null);if(!ev||!mine)return;
- $('#adm-ev').textContent=ev.name;
+ $('#adm-ev').textContent=ev.name+(ev.global?' · pour toutes les ligues':'');
  $('#phases').innerHTML=phaseList(ev).map(([k,t])=>'<button class="btn ghost" type="button" data-phase="'+k+'" aria-pressed="'+(ev.phase===k)+'">'+t+'</button>').join('');
  $('#man-sel').hidden=!isSel(ev);renderRemote();renderTours(ev);
  if(!isSel(ev))return;if(!S.adm)loadAdm();
@@ -513,7 +520,7 @@ function renderLobby(){
  $('#auth').hidden=!!me;$('#home').hidden=!me;$('#landing').hidden=!!me;$('.intro').hidden=!me;renderHead();if(!me)return;
  const a=me.account;$('#hello').textContent='👇 Ton premier événement';
  $('#acct-mail').textContent='Connecté avec '+a.email;
- $('#ownerbox').hidden=!a.owner;if(a.owner&&!S.users)loadUsers();
+ $('#ownerbox').hidden=!a.owner;$('#ownercard').hidden=!a.owner;if(a.owner&&!S.users)loadUsers();
  if(!$('#acctf').contains(document.activeElement)){$('#ac-first').value=a.first;$('#ac-last').value=a.last;$('#ac-optin').checked=a.optin;}
  $('#myleagues').innerHTML=me.leagues.length?'<h3 class="dh">▶ Continue dans ta ligue</h3><div class="saved">'+me.leagues.map(l=>'<button type="button" class="lg" data-league="'+esc(l.id)+'"><span>'+esc(l.name)+'</span><small>'+(l.role==='admin'?'organisation':'joueur')+' · '+esc(l.nick)+'</small></button>').join('')+'</div>':'';
  $('#rule-desc').textContent=BAR[$('[name=rule]:checked')?.value||'potes'].desc;
