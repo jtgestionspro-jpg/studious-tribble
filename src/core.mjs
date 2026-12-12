@@ -59,7 +59,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
  async function globals(now){
   if(!seeded){seeded=true;const g=now<MF.endAt?await store.event(GLOBAL,MF_GLOBAL.id):null;if(now<MF.endAt&&!g)await store.putEvent({...MF_GLOBAL,created:now},null);
    // Ancienne clôture à 21 h 10 : la Règle 1 garde ses 12 ouvertes jusqu'à 22 h 45 au plus tard (l'admin peut fermer avant).
-   else if(g&&now<MF.startAt&&(g.phase==='open'||g.phase==='show')&&+g.lockAt<=MF.startAt&&!hasRes(resolve(g)))await store.putEvent({...g,phase:'open',lockAt:MF.lockAt,rev:+g.rev+1},+g.rev);}
+   else if(g&&now<MF.startAt&&(g.phase==='open'||g.phase==='show')&&+g.lockAt===MF.startAt&&!hasRes(resolve(g)))await store.putEvent({...g,phase:'open',lockAt:MF.lockAt,rev:+g.rev+1},+g.rev);}
   return store.events(GLOBAL);
  }
  async function account(token){
@@ -138,7 +138,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    if(v.member===m.id)mine[ev.id]=v.data;}
   // Compétition publique : on n'envoie que le haut du classement, plus sa propre ligne.
   const cut=rows=>pub?rows.map((r,i)=>[r,i]).sort((a,b)=>(b[0].ready?1:0)-(a[0].ready?1:0)||a[1]-b[1]).map(x=>x[0]).filter((r,i)=>i<PUBLIC_TOP||r.id===m.id):rows;
-  return {now,league:pub?{id:m.league,name:m.league===GLOBAL?'Ligue générale':PUBLIC_NAME,invite:null,public:true,bareme:lb}:{id:league.id,name:league.name,invite:league.invite,bareme:lb||'potes'},me:{id:m.id,nick:m.nick,role:m.role,owner:isOwner(acc)},players:members.length,
+  return {now,league:pub?{id:m.league,name:m.league===GLOBAL?'Ligue générale':PUBLIC_NAME,invite:null,public:true,bareme:lb}:{id:league.id,name:league.name,open:!!Number(league.open),invite:league.invite,bareme:lb||'potes'},me:{id:m.id,nick:m.nick,role:m.role,owner:isOwner(acc)},players:members.length,
    events:rows.filter(r=>evs.some(e=>e.id===r.id)).map(r=>({id:r.id,ref:r.ref||null,def:r.def,bareme:r.bareme,lockAt:r.lockAt,phase:r.phase,results:r.results,rev:r.rev,pos:r.pos,global:r.league===GLOBAL})),
    mine:Object.fromEntries(evs.map(ev=>[ev.id,E.get(m.id+'|'+ev.id)||null])),
    // Les pronos des autres restent secrets jusqu'à la clôture de l'événement.
@@ -183,7 +183,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    if(method==='GET'&&action==='me')return {status:200,data:{account:{email:acc.email,first:acc.first,last:acc.last,nick:acc.nick||'',optin:!!acc.optin,created:acc.created,owner:isOwner(acc)},leagues:await Promise.all((await store.leaguesOf(acc.id)).filter(l=>!isPub(l.id)).map(async l=>{const [p]=await store.posts(l.id,1);const mid=(await store.memberOf(acc.id,l.id))?.id;return {...l,last:p?{at:Number(p.created),mine:p.member===mid,nick:p.member===mid?'':p.nick,body:String(p.body).slice(0,60)}:null};})),public:{id:GLOBAL,name:'Ligue générale',lockAt:Number((await store.event(GLOBAL,MF_GLOBAL.id))?.lockAt)||MF.lockAt,bareme:await (async()=>{const g=await store.league(GLOBAL);return Object.hasOwn(BAR,g?.bareme)?g.bareme:PUBRULE[GLOBAL];})()},publics:PUBLICS.map(([id,b],i)=>({id,rule:i+1,bareme:b,name:BAR[b].name})),custom:!!opts.customEvents||isOwner(acc)}};
    if(method==='POST'&&action==='account'){
     const first=body.first===undefined?acc.first:clean(body.first,40),last=body.last===undefined?acc.last:clean(body.last,40);
-    const nick=body.nick===undefined?acc.nick||null:clean(body.nick,24)||null;
+    const nick=body.nick===undefined?acc.nick||null:clean(body.nick,24)||null;if(body.nick!==undefined&&(!nick||nick.length<2))throw fail(400,'Choisis un pseudo d’au moins 2 caractères.');
     if(!first||!last)throw fail(400,'Indique ton prénom et ton nom.');
     if(nick&&nick.length<2)throw fail(400,'Choisis un pseudo d’au moins 2 caractères.');
     await store.updateAccount(acc.id,{first,last,nick,optin:body.optin===undefined?acc.optin:body.optin===true?1:0});
@@ -271,7 +271,7 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
       if((c.n!==ev.n||c.k!==ev.k)&&(row.phase!=='open'||hasRes(ev)))throw fail(409,'Les tours ne se changent plus une fois la soirée commencée.');
       next.def=c;
      }
-     if(bareme!==undefined)next.bareme=bareme;if(lockAt!==undefined)next.lockAt=lockAt;
+     if(bareme!==undefined&&bareme!==row.bareme&&!['potes','express'].includes(bareme))throw fail(400,'Règle inconnue.');if(bareme!==undefined)next.bareme=bareme;if(lockAt!==undefined)next.lockAt=lockAt;
      if(!resolve(next))throw fail(400,'Événement invalide.');
      next.rev=row.rev+1;if(!await store.putEvent(next,row.rev))throw fail(409,'L’événement a changé, recharge la ligue.');
      return {status:200,data:{saved:true,id:ev.id}};

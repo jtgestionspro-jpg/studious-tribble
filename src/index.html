@@ -150,7 +150,7 @@
     </div>
     <h2 class="lt rv" hidden>Tout ce qu’il faut pour une soirée de folie</h2>
     <div class="feat" hidden>
-      <div class="ft rv"><i>🎯</i><b>3 barèmes</b><span>Des potes, Express ou Escalier</span></div>
+      <div class="ft rv"><i>🎯</i><b>2 règles</b><span>En live ou Express</span></div>
       <div class="ft rv"><i>⏱</i><b>Chrono du direct</b><span>Réglé selon le programme</span></div>
       <div class="ft rv"><i>💬</i><b>Chat de ligue</b><span>Pour chambrer en direct</span></div>
       <div class="ft rv"><i>📅</i><b>Toute la saison</b><span>Un classement sur l’année</span></div>
@@ -161,7 +161,7 @@
       <h2>🎮 Essaie la démo</h2>
       <p>Les 31 candidates réelles de Miss France 2027, deux amis fictifs, et une soirée simulée de bout en bout. L’essai reste sur ton appareil, sans compte, et ne touche à aucune ligue.</p>
       <button class="btn ghost" id="demo" type="button">Lancer la démo</button>
-      <ul class="ticks"><li>Trois barèmes au choix, dont le prono des potes en 3 étapes</li><li>Classement en direct et classement de saison</li><li>Salon de discussion de la ligue</li></ul>
+      <ul class="ticks"><li>2 règles au choix : en live pendant l’émission, ou Express avant 21 h 10</li><li>Classement en direct et classement de saison</li><li>Salon de discussion de la ligue</li></ul>
     </div>
     <div class="cta rv"><b>Prêt à décrocher la couronne ?</b><a class="btn big3" href="#auth">Créer mon compte</a></div>
   </div>
@@ -289,7 +289,7 @@
   <div id="ownertop"></div>
   <div class="rulebox" id="rulebox" hidden></div>
   <div id="leaguepart">
-  <h2 id="regie-h">Régie</h2>
+  <h2 id="regie-h">Réglages</h2>
   <p class="mute" id="regie-p">Toi seul vois cet onglet. Ce que tu touches ici s'affiche chez tous les membres de la ligue.</p>
   <h3>Les événements de la ligue</h3>
   <div class="evl" id="evl"></div>
@@ -312,7 +312,7 @@
         <label>1er tour : combien sont gardés<input id="ed-n" type="number" min="2" max="59" value="10"></label>
         <label>2e tour : combien sont gardés, puis classés de 1 à ce nombre<input id="ed-k" type="number" min="1" max="10" value="3"></label>
       </div>
-      <label style="margin-top:12px">Barème<select id="ed-bareme"><option value="potes">Le prono des potes (3 étapes)</option><option value="express">Express (tout avant le direct)</option></select></label>
+      <label style="margin-top:12px">Barème<select id="ed-bareme"><option value="potes">Le prono des potes (en live, 2 tours)</option><option value="express">Express (tout avant le direct)</option></select></label>
       <label class="chk" style="margin-top:12px" id="ed-secbox"><input id="ed-second" type="checkbox" checked> Proposer une 2e chance après l'annonce des qualifiés</label>
       <label style="margin-top:12px" id="ed-cbox">Participants, un par ligne : Nom | précision (facultatif)<textarea id="ed-cands" placeholder="Nom du participant | pays, équipe ou région"></textarea></label>
     </div>

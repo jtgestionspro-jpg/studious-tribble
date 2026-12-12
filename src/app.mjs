@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HUES=['#002395','#e1000f','#3d63ff','#b8860b','#0b1640','#c2185b'];
 const blank=k=>Array.from({length:k},()=>'');
-const ini=n=>String(n||'?').trim().split(/[\s-]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+const ini=n=>String(n||'?').trim().split(/[\s-]+/).filter(w=>/[\p{L}\p{N}]/u.test(w)).slice(0,2).map(w=>[...w.match(/[\p{L}\p{N}]/u)[0]][0]).join('').toUpperCase()||'?';
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return HUES[h%HUES.length];};
 const av=(name,key)=>'<span class="av" style="background:'+hue(key||name)+'">'+esc(ini(name))+'</span>';
 const pad=n=>String(n).padStart(2,'0');
@@ -85,7 +85,7 @@ function renderHead(){
   const d=(MF.startAt||MF.lockAt)-Date.now();$('#cd').innerHTML=d>0?'<b>'+Math.floor(d/864e5)+'<small>jours</small></b><b>'+Math.floor(d%864e5/36e5)+'<small>heures</small></b><b>'+Math.floor(d%36e5/6e4)+'<small>min</small></b><b>'+Math.floor(d%6e4/1e3)+'<small>sec</small></b><span class="cdl">avant Miss France 2027</span>':'';
   return;}
  const pub=!!S.data.league.public;
- $('#lmode').textContent=S.demo?'ESSAI LOCAL · RÉSULTATS FICTIFS':(pub?'🌍 OUVERT À TOUS · ':'LIGUE SUR INVITATION · ')+S.data.players+' joueur'+(S.data.players>1?'s':'');
+ $('#lmode').textContent=S.demo?'ESSAI LOCAL · RÉSULTATS FICTIFS':(pub?'🌍 OUVERT À TOUS · ':S.data.league.open?'🔓 LIGUE OUVERTE · ':'LIGUE SUR INVITATION · ')+S.data.players+' joueur'+(S.data.players>1?'s':'');
  $('#lname').textContent=pub?'🌍 '+S.data.league.name+(BAR[S.data.league.bareme]?' · '+BAR[S.data.league.bareme].name:''):S.data.league.name;
  $('#pubsw').hidden=true;if(false)$('#pubsw').innerHTML='<span>Changer de règle :</span>'+me.publics.map(p=>'<button type="button" data-pubid="'+esc(p.id)+'" aria-pressed="'+(p.id===S.lid)+'">Règle '+p.rule+'</button>').join('');
  $('#lrule').hidden=true;{const b=$('#lrulebar'),k=ev&&isSel(ev)?ev.bareme:'',kk=k+(ev?ev.lockAt:'');if(b.dataset.k!==kk){b.dataset.k=kk;b.innerHTML=k?ruleX(k,{link:true,lim:hhmm(ev.lockAt)}):'';}b.hidden=!k;}$('#lme').textContent=S.data.me.nick+(isAdmin()?' · organisation':' · joueur');
@@ -109,7 +109,7 @@ function renderSwitch(){
  $('#lswitch').innerHTML=l.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===S.lid?' selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
 const clock2=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+pad(m):m)+':'+pad(x);};
-const hhmm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const hhmm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}).replace(':',' h ');
 /** Chrono des choix : visible dans les 6 dernières heures, à la seconde près. */
 function renderChrono(){
  const ev=E(),box=$('#chrono');if(!box)return;
@@ -244,7 +244,7 @@ function renderBoard(){
  }
  const ev=E(),r=ev.results,res=hasRes(ev),rows=board(ev);
  const ready=rows.filter(x=>x.ready).length;
- $('#lb-sub').textContent=rows.length+' joueur'+(rows.length>1?'s':'')+' dans la ligue · '+ready+' prono'+(ready>1?'s':'')+' validé'+(ready>1?'s':'')+(res?' · points en direct':locked(ev)?' · pronos dévoilés':' · pronos dévoilés à '+hhmm(ev.lockAt));
+ $('#lb-sub').textContent=(S.data.players||rows.length)+' joueur'+((S.data.players||rows.length)>1?'s':'')+' dans la ligue · '+ready+' prono'+(ready>1?'s':'')+' validé'+(ready>1?'s':'')+(res?' · points en direct':locked(ev)?' · pronos dévoilés':' · pronos dévoilés à '+hhmm(ev.lockAt));
  $('#podium').innerHTML=res&&ready?'<div class="podium">'+rows.filter(x=>x.ready).slice(0,3).map((x,i)=>'<div class="p'+(i+1)+'">'+av(x.nick,x.id)+'<b>'+esc(x.nick)+'</b><span class="blk">'+x.pts+'</span></div>').join('')+'</div>':'';
  if(isSel(ev))$('#res').innerHTML=res?'<b>Le vrai podium</b> <span class="mute">· '+r.qual.length+'/'+ev.n+' '+esc(ev.qual)+' annoncés</span><ol>'+ev.slots.map((sl,i)=>'<li>'+esc(sl)+' : '+(r.rank[i]?'<b>'+esc(label(r.rank[i]))+'</b>':'<span class="mute">suspense…</span>')+'</li>').join('')+'</ol>':'<b>Pas encore de résultats</b><div class="mute">Les points tombent pendant le direct, au fil des annonces.</div>';
  else $('#res').innerHTML=res?'<b>Les résultats</b><ol>'+ev.qs.map(q=>{const o=q.o.find(x=>x[0]===r.ans[q.id]);return '<li>'+esc(q.t)+' : '+(o?'<b>'+esc(o[1])+'</b>':'<span class="mute">suspense…</span>')+'</li>';}).join('')+'</ol>':'<b>Pas encore de résultats</b><div class="mute">Les points tombent au fil des annonces.</div>';
@@ -291,7 +291,7 @@ function renderRules(){
  $('#rules-dyn').dataset.rule=r?'1':'';
  if(!ev){$('#rules-dyn').innerHTML='<p>Les règles s’affichent dès qu’un événement est ajouté à la ligue.</p>';return;}
  const card=(v,t)=>'<div class="rule"><b>'+v+'</b>'+t+'</div>',W=esc(ev.qual||''),when=esc(fmtDate(ev.lockAt));let h='';
- const banner=r?'<div class="lrule"><small>'+(S.data.league.public?'La règle de la compétition publique':'La règle de ta ligue « '+esc(S.data.league.name)+' »')+' pour '+esc(ev.name)+'</small><b>📜 Règle '+r.num+' · '+esc(r.name)+'</b><span>'+esc(r.tag)+'. '+esc(r.desc)+'</span>'+(isAdmin()&&!S.data.league.public?'<em>Tu organises la ligue : tu peux changer la règle dans la Régie jusqu’au début du direct.</em>':'')+'</div>':'';
+ const banner=r?'<div class="lrule"><small>'+(S.data.league.public?'La règle de la compétition publique':'La règle de ta ligue « '+esc(S.data.league.name)+' »')+' pour '+esc(ev.name)+'</small><b>📜 Règle '+r.num+' · '+esc(r.name)+'</b><span>'+esc(r.tag)+'. '+esc(r.desc)+'</span>'+(isAdmin()&&!S.data.league.public?'<em>Tu organises la ligue : tu peux changer la règle dans la Réglages jusqu’au début du direct.</em>':'')+'</div>':'';
  const lim=esc(hhmm(ev.lockAt));
  if(isSel(ev)&&ev.bareme==='potes'){const RP=Array.from({length:ev.k},(_,i)=>rp(i)),sum=RP.reduce((a,b)=>a+b,0);
   h='<h3>Le déroulé de la soirée</h3><ol class="tl flow">'+
@@ -403,7 +403,7 @@ function renderEvAdmin(){
  $('#evl').innerHTML=(l.length?l.map(e=>'<div class="evi'+(e.id===E()?.id?' cur':'')+'"><div><b>'+esc(e.name)+'</b><span class="mute">'+(e.format==='sel'?'Sélection de '+e.n+' puis podium de '+e.k:e.qs.length+' question'+(e.qs.length>1?'s':''))+' · clôture '+esc(fmtDate(e.lockAt))+'</span>'+
   (e.global?'<span class="star">⭐ À la une · '+(isOwner()?'catalogue officiel, toutes les ligues':'événement officiel')+'</span>':'')+
   (e.format==='sel'&&e.global&&isAdmin()&&!S.data.league.public?'<label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">Règle de ta ligue <select data-lrule style="min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">'+ruleOpts(e.bareme).map(k=>'<option value="'+k+'"'+(k===e.bareme?' selected':'')+'>Règle '+(Object.keys(BAR).indexOf(k)+1)+' · '+esc(BAR[k].name)+'</option>').join('')+'</select></label>':'')+
-  (e.format==='sel'&&canManage(e)&&(!e.global||S.data.league.public)?'<label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">Barème <select data-bar="'+esc(e.id)+'" style="min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">'+ruleOpts(e.bareme).map(k=>'<option value="'+k+'"'+(k===e.bareme?' selected':'')+'>'+esc(BAR[k].name)+'</option>').join('')+'</select></label>':'')+'</div><div class="acts">'+
+  (e.format==='sel'&&canManage(e)&&!e.global?'<label class="mute" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">Barème <select data-bar="'+esc(e.id)+'" style="min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px">'+ruleOpts(e.bareme).map(k=>'<option value="'+k+'"'+(k===e.bareme?' selected':'')+'>'+esc(BAR[k].name)+'</option>').join('')+'</select></label>':'')+'</div><div class="acts">'+
   (e.id===E()?.id?'':'<button class="btn ghost sm" type="button" data-ev="'+esc(e.id)+'">Afficher</button>')+(canManage(e)?'<button class="btn ghost sm" type="button" data-edit="'+esc(e.id)+'">Modifier</button>'+(e.id==='g-mf2027'?'':'<button class="btn ghost sm" type="button" data-rm="'+esc(e.id)+'">'+(S.delAsk==='ev:'+e.id?'Sûr ? Retouche':'Supprimer')+'</button>'):'')+'</div></div>').join(''):'<p class="mute">Aucun événement pour l’instant.</p>')+
   '';
  $('#tplsbox').hidden=!isOwner()&&!S.demo;$('#soonbox').hidden=isOwner()||!!S.demo;
@@ -470,7 +470,7 @@ function renderAdmin(){
  if(top)$('#adminhead').innerHTML='<small>Administration de Qui l’emporte ?</small><b>👑 Admin · '+esc(ev.name)+'</b><p>Ce que tu saisis ici (heure de clôture, 12 qualifiées, 5 finalistes, classement) s’applique <b>à toutes les ligues de l’appli</b>, quelle que soit leur règle. Tu peux corriger à tout moment, même après la fin : les points sont recalculés partout.</p>';
  (top?$('#ownertop'):$('#leaguepart')).after($('#sharedpart'));
  $('#leaguepart').hidden=true;$('#ownertop').after($('#sharedpart'));
- $('#regie-h').textContent=top?'Réglages de cette ligue':'Régie';$('#regie-p').textContent=top?'Ses événements et sa règle de jeu. Les résultats officiels se saisissent plus haut.':'Toi seul vois cet onglet. Ce que tu touches ici s\'affiche chez tous les membres de la ligue.';$('#resbox').hidden=!ev||!mine;$('#clubnote').hidden=!ev||mine;
+ $('#regie-h').textContent=top?'Réglages de cette ligue':'Réglages';$('#regie-p').textContent=top?'Ses événements et sa règle de jeu. Les résultats officiels se saisissent plus haut.':'Toi seul vois cet onglet. Ce que tu touches ici s\'affiche chez tous les membres de la ligue.';$('#resbox').hidden=!ev||!mine;$('#clubnote').hidden=!ev||mine;
  if(ev&&!mine)$('#clubnote').innerHTML='<b>⭐ '+esc(ev.name)+' est un événement officiel.</b><p class="mute">Il est joué dans toutes les ligues. L’équipe de Qui l’emporte ? règle le chrono et saisit les résultats pour tout le monde : tu n’as rien à faire, profite de la soirée !</p>';
  renderChronoAdm(mine?ev:null);if(!ev||!mine)return;
  $('#adm-ev').textContent=ev.name+(ev.global?' · pour toutes les ligues':'');
@@ -536,6 +536,7 @@ function rTap(id){
   if(rank[0]){phase='done';msg=ev.slots[0]+' : '+nm(rank[0],ev)+' !';confetti();}else msg=nm(id,ev)+' : '+ev.slots[sl].toLowerCase()+'.';}
  writeResults(ev,{qual,fin,rank,bonus,secDone},phase,msg);
 }
+document.addEventListener('click',e=>{if(e.target.closest('#r-undo'))rUndo();});
 function rUndo(){
  const ev=E(),st=ev.results,qual=[...st.qual],fin=[...st.fin],rank=Array.from({length:ev.k},(_,i)=>st.rank[i]||''),bonus={...st.bonus};let phase=ev.phase,secDone=st.secDone;
  const filled=rank.map((x,i)=>x?i:-1).filter(i=>i>=0);
@@ -602,7 +603,7 @@ function renderGRule(){
  if(!me?.account.owner||!me.public)return;const cur=me.public.bareme;
  $('#grule').innerHTML='<b>🌍 Règle de la ligue générale</b><select data-grule>'+ruleOpts(S.grule||cur).map(k=>'<option value="'+k+'"'+(k===(S.grule||cur)?' selected':'')+'>Règle '+(Object.keys(BAR).indexOf(k)+1)+' · '+esc(BAR[k].name)+'</option>').join('')+'</select>';
 }
-document.addEventListener('change',async e=>{const s=e.target.closest('[data-grule]');if(!s)return;try{await call('POST','rules',{league:me.public.id,bareme:s.value});S.grule=s.value;say('Ligue générale : '+BAR[s.value].name+'.');}catch(err){say(err.message,true);}});
+document.addEventListener('change',async e=>{const s=e.target.closest('[data-grule]');if(!s)return;try{await call('POST','rules',{league:me.public.id,bareme:s.value});S.grule=s.value;if(me.public)me.public.bareme=s.value;renderLobby();say('Ligue générale : '+BAR[s.value].name+'.');}catch(err){say(err.message,true);}});
 function homeMark(t){document.querySelectorAll('#gnav [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));}
 function homeTab(t){const was=S.htab;S.htab=t;if(t==='join')loadDir();if(t==='admin')renderGRule();if(t==='open'&&(was!=='open'||!$('#gboard').innerHTML))loadGBoard();document.querySelectorAll('.tiles [data-htab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.htab===t)));document.querySelectorAll('.hpane').forEach(p=>p.hidden=p.dataset.pane!==t);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-htab]');if(!b)return;if(S.data){S.htab=b.dataset.htab;homeMark(S.htab);exit();scrollTo(0,0);return;}homeTab(b.dataset.htab);if(b.closest('.tiles')&&$('#home .evhead'))scrollTo({top:$('#home .evhead').getBoundingClientRect().top+scrollY-70,behavior:'smooth'});if(b.dataset.htab==='create')$('#roomName').focus({preventScroll:true});else if(b.dataset.htab==='join')$('#code').focus({preventScroll:true});});
@@ -676,7 +677,7 @@ async function startDemo(){
   await run('POST','pick',{league,event:mf.id,kind:'pre',data:{qual:ids.slice(from,from+12),rank:ids.slice(from,from+5)}},b.token);
  }
  S.data=null;S.view=mf.id;await refresh();showArena();
- say('Essai lancé : choisis tes 12, valide, puis va dans Régie pour simuler la soirée.',false,true);
+ say('Essai lancé : choisis tes 12, valide, puis va dans Réglages pour simuler la soirée.',false,true);
 }
 /** Dans l'essai, les amis fictifs jouent l'étape 2 dès qu'elle s'ouvre. */
 async function demoBots(){
