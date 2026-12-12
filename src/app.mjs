@@ -339,7 +339,7 @@ const RULEX={
   ['Résultats · l’admin saisit le classement final','1 pt par qualifiée trouvée, 3 pts par finaliste présente dans ton top 5 (peu importe la place), 10 pts si ta n° 1 est la bonne Miss France.'],
   ['Exemple','8 bonnes qualifiées (8 pts) + 3 finalistes dans ton top 5 (9 pts) + la bonne Miss France (10 pts) = 27 pts.']]},
  escalier:{icon:'🪜',head:()=>'Ancien barème expert',steps:()=>[['Le principe',BAR.escalier?.desc||'']]}};
-const lim0=()=>me?.public?.lockAt?hhmm(me.public.lockAt):'22 h 45';
+const lim0=()=>me?.public?.lockAt?hhmm(me.public.lockAt):'22 h 15';
 function ruleX(k,o={}){const r=RULEX[k],b=BAR[k];if(!r||!b)return '';const num=Object.keys(BAR).indexOf(k)+1;
  return '<details class="rulex r-'+k+(o.mini?' mini':'')+'"'+(o.open?' open':'')+'><summary><span class="rxh"><b>'+r.icon+' Règle '+num+' · '+esc(b.name)+'</b><small>'+esc(r.head(o.lim||lim0()))+'</small></span><span class="rxm"></span></summary><ol>'+r.steps(o.lim||lim0()).map(x=>'<li><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></li>').join('')+'</ol>'+(r.max?'<p class="rxmax">🏆 '+r.max+' points à prendre</p>':'')+(o.link?'<a href="#regles" class="rxl">Toutes les règles en détail →</a>':'')+'</details>';}
 function ruleOf(ev){if(!ev||!isSel(ev))return null;const keys=Object.keys(BAR),i=keys.indexOf(ev.bareme);return i<0?null:{num:i+1,...BAR[ev.bareme]};}
@@ -451,9 +451,9 @@ function renderVotes(){
 function renderChronoAdm(ev){
  const box=$('#chronoadm');if(!ev||ev.phase!=='open'){box.innerHTML=ev&&ev.phase!=='open'?'<div class="cha"><p class="mute">Les choix du tour 1 sont fermés pour '+esc(ev.name)+'. Erreur ? Tu peux les rouvrir à tout moment (les résultats déjà saisis sont gardés).</p><div class="chrow"><button class="btn sm" type="button" data-reopen>↺ Rouvrir le tour 1</button></div></div>':'';return;}
  const d=ev.lockAt-now(),what=isSel(ev)?'des '+ev.n+' '+esc(ev.qual):'des réponses';
- box.innerHTML='<div class="cha"><div><span class="ic" aria-hidden="true">⏱</span><b>Chrono du direct</b><p class="mute">Fin des choix '+what+' : <b>'+esc(fmtDate(ev.lockAt))+'</b>'+(d>0?' · dans '+clock2(d):' · déjà passée')+'. Règle 1 : clôture prévue à 22 h 45 au plus tard, ferme avant l’annonce des 12 si elle arrive plus tôt. Express ferme de toute façon à 21 h 10.</p></div>'+
+ box.innerHTML='<div class="cha"><div><span class="ic" aria-hidden="true">⏱</span><b>Chrono du direct</b><p class="mute">Fin des choix '+what+' : <b>'+esc(fmtDate(ev.lockAt))+'</b>'+(d>0?' · dans '+clock2(d):' · déjà passée')+'. Heure estimée de l’annonce des 12 : ajuste-la ici (−15/−5/+5/+15 min) ; les joueurs voient l’heure à jour et le message rouge « valide 15 min avant ».</p></div>'+
   '<div class="chrow"><input type="datetime-local" id="ch-at" value="'+toLocal(ev.lockAt)+'" aria-label="Heure de fin des choix"><button class="btn sm" type="button" data-chset>Enregistrer</button></div>'+
-  '<div class="chrow"><button class="btn ghost sm" type="button" data-chadd="-5">−5 min</button><button class="btn ghost sm" type="button" data-chadd="5">+5 min</button><button class="btn ghost sm" type="button" data-chadd="15">+15 min</button><button class="btn ghost sm danger" type="button" data-chnow>Fermer maintenant</button></div></div>';
+  '<div class="chrow"><button class="btn ghost sm" type="button" data-chadd="-15">−15 min</button><button class="btn ghost sm" type="button" data-chadd="-5">−5 min</button><button class="btn ghost sm" type="button" data-chadd="5">+5 min</button><button class="btn ghost sm" type="button" data-chadd="15">+15 min</button><button class="btn ghost sm danger" type="button" data-chnow>Fermer maintenant</button></div></div>';
 }
 function renderEvAdmin(){
  const l=events();
@@ -796,7 +796,7 @@ function invite(){
 document.addEventListener('click',async e=>{
  const t=e.target,ev=E();
  if(t.closest('[data-chset]')){const v=new Date($('#ch-at').value).getTime();if(Number.isFinite(v))await act('POST','event',{id:ev.id,lockAt:v},'Fin des choix réglée à '+hhmm(v)+'.');return;}
- const ca=t.closest('[data-chadd]');if(ca){const v=Math.max(now()+60e3,ev.lockAt)+(+ca.dataset.chadd)*60e3;const w=+ca.dataset.chadd<0?ev.lockAt-5*60e3:v;await act('POST','event',{id:ev.id,lockAt:w},'Fin des choix : '+hhmm(w)+'.');return;}
+ const ca=t.closest('[data-chadd]');if(ca){const v=Math.max(now()+60e3,ev.lockAt)+(+ca.dataset.chadd)*60e3;const w=+ca.dataset.chadd<0?Math.max(now()+60e3,ev.lockAt+(+ca.dataset.chadd)*60e3):v;await act('POST','event',{id:ev.id,lockAt:w},'Fin des choix : '+hhmm(w)+'.');return;}
  if(t.closest('[data-reopen]')){const to=ev.ref===MF.id&&now()<MF.lockAt-15*60e3?MF.lockAt:Math.max(ev.lockAt,now()+15*60e3);await act('POST','event',{id:ev.id,lockAt:to},'Fin du tour 1 : '+hhmm(to)+'.');const e2=E();await writeResults(e2,e2.results,'open','Tour 1 rouvert : les joueurs peuvent rechanger leurs choix.');return;}
  if(t.closest('[data-chnow]')){await act('POST','event',{id:ev.id,lockAt:now()},'Choix fermés.');return;}
  const em=t.closest('[data-emo]');if(em){const m=$('#message'),i=m.selectionStart??m.value.length;m.value=(m.value.slice(0,i)+em.dataset.emo+m.value.slice(m.selectionEnd??i)).slice(0,400);m.focus();m.selectionStart=m.selectionEnd=i+em.dataset.emo.length;return;}
@@ -1010,7 +1010,7 @@ function renderHomeMiss(){
  {const rx=$('#hm-rx');if(rx.dataset.k!==H.rule){rx.dataset.k=H.rule;rx.innerHTML=ruleX(H.rule,{mini:true});}}
  $('#hm-sub').innerHTML=(ex?'<b>Avant 22 h</b> : donne ton top 12 dans l’ordre, du 1er au 12e. Tes <b>'+ev.k+' premières</b> sont ton podium (Miss France, puis ses dauphines). À 22 h, c’est figé.'
   :tour2?'<b>Tour 2</b> : les '+ev.results.qual.length+' sont tombées ! '+(ev.results.secUntil?'<b class="secleft">⏳ Tu as jusqu’à '+hhmm(ev.results.secUntil)+' ('+Math.max(1,Math.ceil((ev.results.secUntil-t)/6e4))+' min)</b>. ':'')+'Classe-les : tes <b>'+ev.k+' premières</b> sont tes finalistes, dans l’ordre. <span style="color:#22a55a;font-weight:800">Vert</span> = dans tes 12, <span style="color:#6b7080;font-weight:800">gris</span> = pas dans tes 12.'
-  :'<b>En live, jusqu’à 22 h 45</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. Ensuite, tu classeras ton top 5 parmi les 12 annoncées.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>');
+  :'<b>En live, jusqu’à '+hhmm(ev.lockAt)+'</b> (ou l’annonce des 12) : donne ton top 12, tu peux le changer pendant l’émission. Ensuite, tu classeras ton top 5 parmi les 12 annoncées.')+(open?'':'<br><b>C’est fermé pour ce vote.</b>')+(!tour2&&!ex&&open?'<span class="hmwarn">⚠️ Attention : '+hhmm(ev.lockAt)+' est une heure <b>estimée</b> (annonce des 12 à la télé), ça peut fermer plus tôt. Par sécurité, valide tes 12 avant '+hhmm(ev.lockAt-15*6e4)+'.</span>':'');
  $('#hm-list').innerHTML=tour2?rankList(H.sorder,ev,{cut:ev.results.qual.length,gold:ev.k,key:'hs',goldTxt:'👑 Ton top '+ev.k+' (finalistes)',restTxt:'La suite',mark:mk.size?mk:null})
   :rankList(H.order,ev,{cut:ev.n,gold:ex?ev.k:0,dis:!open,key:'hq',goldTxt:'👑 Ton podium',restTxt:'Qualifiées'});
  $('#hm-act').hidden=!open;const g=$('#hm-all').closest('label');g.hidden=!o.length;

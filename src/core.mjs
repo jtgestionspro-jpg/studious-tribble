@@ -62,12 +62,14 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
  async function resetLink(acc,now){const t=hex(32);await store.setMeta('reset:'+await hash(t),{email:acc.emailkey,exp:now+2*DAY});return base+'/#reset='+t;}
  const resetMail=link=>'Bonjour,\n\nPour choisir un nouveau mot de passe sur « Qui l’emporte ? », ouvre ce lien (valable 48 heures) :\n'+link+'\n\nSi tu n’as rien demandé, ignore ce message.\n';
  async function queue(fn){const q=((await store.getMeta('resetreq'))||[]).filter(x=>x&&x.email);const out=fn(q)||q;await store.setMeta('resetreq',out.slice(0,100));}
- let seeded=false;
+ let seeded=false;const OLD_LOCK=Date.parse('2026-12-12T22:45:00+01:00');// ancienne clôture, passée à 22 h 15
  /** Événements du catalogue, avec Miss France 2027 publié d'office. */
  async function globals(now){
   if(!seeded){seeded=true;const g=now<MF.endAt?await store.event(GLOBAL,MF_GLOBAL.id):null;if(now<MF.endAt&&!g)await store.putEvent({...MF_GLOBAL,created:now},null);
    // Ancienne clôture à 21 h 10 : la Règle 1 garde ses 12 ouvertes jusqu'à 22 h 45 au plus tard (l'admin peut fermer avant).
-   else if(g&&now<MF.startAt&&(g.phase==='open'||g.phase==='show')&&+g.lockAt===MF.startAt&&!hasRes(resolve(g)))await store.putEvent({...g,phase:'open',lockAt:MF.lockAt,rev:+g.rev+1},+g.rev);}
+   else if(g&&now<MF.startAt&&(g.phase==='open'||g.phase==='show')&&+g.lockAt===MF.startAt&&!hasRes(resolve(g)))await store.putEvent({...g,phase:'open',lockAt:MF.lockAt,rev:+g.rev+1},+g.rev);
+   // Une seule fois : 22 h 45 → 22 h 15 (ensuite l'admin règle l'heure librement).
+   if(g&&now<MF.lockAt&&g.phase==='open'&&+g.lockAt===OLD_LOCK&&!await store.getMeta('lock2215')){await store.setMeta('lock2215',{at:now});await store.putEvent({...g,lockAt:MF.lockAt,rev:+g.rev+1},+g.rev);}}
   return store.events(GLOBAL);
  }
  async function account(token){
