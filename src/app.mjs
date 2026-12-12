@@ -678,7 +678,7 @@ async function enter(id,view){S.chatLid='';S.forum=null;
  catch(e){if(seq===S.job){S.lid='';if(e.status===401){setSession('');me=null;renderLobby();}say(e.message,true);}}
 }
 function showArena(){$('#lobby').hidden=true;$('#arena').hidden=false;if(!views.includes(location.hash.slice(1)))history.replaceState(null,'','#jouer');route();render();say();window.scrollTo(0,0);}
-function exit(){S.fromHome=false;++S.job;S.token=session;S.demo=null;S.data=null;S.lid='';store.set(LAST,null);$('#arena').hidden=true;$('#lobby').hidden=false;history.replaceState(null,'',location.pathname);say();loadMe();}
+function exit(){S.fromHome=false;$('#v-salon').hidden=true;document.body.classList.remove('forum-open');++S.job;S.token=session;S.demo=null;S.data=null;S.lid='';store.set(LAST,null);$('#arena').hidden=true;$('#lobby').hidden=false;history.replaceState(null,'',location.pathname);say();loadMe();}
 async function joinLeague(){
  const code=$('#code').value.trim();if(!code){$('#code').focus();return;}
  try{const x=await call('POST','join',{code});$('#code').value='';await loadMe();await enter(x.league);}catch(e){say(e.message,true);}
