@@ -62,6 +62,7 @@ export function sqlStore(db){
    if(rev===null)return !!await run('INSERT OR IGNORE INTO league_events(id,league,ref,def,bareme,lock_at,phase,results,rev,pos,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)',e.id,e.league,...v,e.pos,e.created);
    return !!await run('UPDATE league_events SET ref=?,def=?,bareme=?,lock_at=?,phase=?,results=?,rev=? WHERE id=? AND league=? AND rev=?',...v,e.id,e.league,rev);
   },
+  async metaKeys(prefix){return (await all('SELECT key FROM meta WHERE key LIKE ? ORDER BY key LIMIT 20000',prefix+'%')).map(r=>r.key);},
   async getMeta(k){return parse((await one('SELECT value FROM meta WHERE key=?',k))?.value,null);},
   async setMeta(k,v){if(v==null)await run('DELETE FROM meta WHERE key=?',k);else await run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',k,JSON.stringify(v));},
   async setPassword(id,pwhash,salt){await db.batch([st('UPDATE accounts SET pwhash=?,salt=? WHERE id=?',pwhash,salt,id),st('DELETE FROM sessions WHERE account=?',id)]);},
@@ -97,7 +98,7 @@ async function owner(req,env,u,store){
  if(u.searchParams.get('format')==='json')return j({accounts:rows.map(r=>({...r,optin:!!r.optin}))});
  return new Response('\ufeff'+csv(rows),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="comptes-qui-l-emporte.csv"','cache-control':'no-store'}});
 }
-const ROUTES={'GET /api/health':'health','GET /api/state':'state','GET /api/chat':'chat','POST /api/signup':'signup','POST /api/login':'login','POST /api/forgot':'forgot','POST /api/reset':'reset','GET /api/admins':'admins','POST /api/admins':'admins','GET /api/resets':'resets','POST /api/resetlink':'resetlink','POST /api/logout':'logout',
+const ROUTES={'GET /api/health':'health','GET /api/state':'state','GET /api/chat':'chat','POST /api/signup':'signup','POST /api/login':'login','POST /api/forgot':'forgot','POST /api/reset':'reset','GET /api/admins':'admins','POST /api/admins':'admins','GET /api/resets':'resets','GET /api/allcheck':'allcheck','POST /api/allcheck':'allcheck','POST /api/resetlink':'resetlink','POST /api/logout':'logout',
  'GET /api/me':'me','GET /api/users':'users','GET /api/leagues':'leagues','POST /api/kick':'kick','POST /api/account':'account','DELETE /api/account':'account','POST /api/claim':'claim','POST /api/create':'create','POST /api/join':'join','POST /api/pick':'pick','POST /api/rules':'rules','POST /api/vote':'vote',
  'POST /api/event':'event','DELETE /api/event':'event','POST /api/results':'results','POST /api/post':'post','DELETE /api/post':'post'};
 /** Envoi d'e-mails par Brevo (gratuit, 300 par jour) si BREVO_API_KEY et MAIL_FROM sont réglés ; sinon rien n'est envoyé. */

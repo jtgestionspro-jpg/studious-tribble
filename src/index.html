@@ -81,6 +81,11 @@
         <div class="ah"><i>👑</i><div><b>Administrateur</b><small>Toi seul vois ce menu, avec ton e-mail.</small></div></div>
         <button type="button" class="big admin slim" data-public="admin" id="ownercard"><i>👑</i><small>Toi seul vois cette carte</small><b>Résultats officiels</b><span>Les 12, les 5, le classement et l’heure de clôture : une saisie pour toutes les ligues.</span><em>Saisir les résultats →</em></button>
         <div class="grule" id="grule"></div>
+        <details class="acct" id="admall"><summary>🔁 Pronos « toutes mes ligues »</summary>
+          <p class="note">Les joueurs peuvent recopier leurs choix dans toutes leurs ligues d’un coup. Ici tu vérifies que tout a bien été recopié et comptabilisé, et tu rattrapes s’il manque quelque chose, même le lendemain. Seuls les pronos faits avant la clôture de chaque ligue sont rattrapés.</p>
+          <button class="btn ghost sm" type="button" id="allchk">Vérifier</button>
+          <div id="allres"></div>
+        </details>
         <details class="acct" id="admteam"><summary>🛡️ Administrateurs de l’appli</summary>
           <p class="note">Ajoute une personne de confiance : elle aura le même menu 👑 Admin que toi (résultats, inscrits…). Elle doit d’abord avoir créé son compte avec cet e-mail.</p>
           <ul class="oul" id="admlist"></ul>
@@ -212,7 +217,7 @@
     <p id="sec-txt" style="margin:8px 0 12px"></p>
     <div class="pod" id="spod"></div>
     <div class="chips" id="schips"></div>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap"><button class="btn" id="sec-save" type="button">Valider</button><span id="smsg" style="font-weight:700"></span></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap"><button class="btn" id="sec-save" type="button">Valider</button><label class="allck" id="allck2" hidden><input type="checkbox" class="allin"><span>Mêmes choix dans <b class="alln"></b></span></label><span id="smsg" style="font-weight:700"></span></div>
   </div>
   <div class="recap" id="recap" hidden>
     <div class="rch"><p class="ask" style="margin:0">Mon prono</p><span id="rc-state"></span></div>
@@ -246,7 +251,7 @@
     <p class="mute" style="margin:-6px 0 12px">Une réponse par question. Les points sont indiqués à droite.</p>
     <div class="bons" id="qlist"></div>
   </div>
-  <div class="act" id="act"><button class="back" id="prev" type="button" aria-label="Étape précédente">←</button><div class="prog" id="prog"></div><button class="btn" id="next" type="button">Suivant</button></div>
+  <div class="act" id="act"><label class="allck" id="allck" hidden><input type="checkbox" class="allin"><span>Mêmes choix dans <b class="alln"></b></span></label><button class="back" id="prev" type="button" aria-label="Étape précédente">←</button><div class="prog" id="prog"></div><button class="btn" id="next" type="button">Suivant</button></div>
   <p class="mute" id="play-intro" style="margin-top:12px"></p>
   </div>
 </section>

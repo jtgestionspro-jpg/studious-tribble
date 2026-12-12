@@ -46,7 +46,7 @@ async function refresh(){
 /** Envoie une action puis recharge la ligue. Renvoie true si tout s'est bien passé. */
 async function act(method,action,body,ok){
  if(S.busy)return false;S.busy++;
- try{await call(method,action,{...body,league:S.lid});await refresh();if(ok)say(ok);return true;}
+ try{S.lastRes=await call(method,action,{...body,league:S.lid});await refresh();if(ok)say(ok);return true;}
  catch(e){say(e.message,true);if(e.status===409)await refresh().catch(()=>{});return false;}
  finally{S.busy--;}
 }
@@ -206,14 +206,23 @@ function renderRecap(){
  }
  $('#rc-act').hidden=lk;
 }
+/** Mes autres ligues qui jouent le même événement officiel (Miss France) : ligue générale + ligues privées. */
+const otherLeagues=ev=>ev?.global&&me&&!S.demo?[...(me.public?[me.public.id]:[]),...(me.leagues||[]).map(l=>l.id)].filter((id,i,a)=>id!==S.lid&&a.indexOf(id)===i):[];
+const ALLK='couronnes.allpick',allOn=()=>store.get(ALLK)!==false;
+function renderAll(box,ev){const o=otherLeagues(ev);box.hidden=!o.length;if(!o.length)return;box.querySelector('.allin').checked=allOn();box.querySelector('.alln').textContent=o.length===1?'mon autre ligue':'mes '+o.length+' autres ligues';}
+/** Message après un enregistrement « toutes mes ligues » (la recopie est faite par le serveur). */
+function allMsg(){const r=S.lastRes;if(!r||r.copied===undefined)return '';return ' Recopié dans '+r.copied+' autre'+(r.copied>1?'s':'')+' ligue'+(r.copied>1?'s':'')+'.'+(r.failed?.length?' Pas possible dans : '+r.failed.join(', ')+' (fermé).':'')+(r.incomplete?.length?' Dans '+r.incomplete.join(', ')+' (Express), il faut aussi ton top 5 : va le faire dans cette ligue.':'');}
+const wantAll=ev=>allOn()&&otherLeagues(ev).length>0;
+document.addEventListener('change',e=>{if(e.target.classList?.contains('allin')){store.set(ALLK,e.target.checked);document.querySelectorAll('.allin').forEach(x=>x.checked=e.target.checked);}});
 const draftOk=()=>{const ev=E(),d=S.draft;return isSel(ev)?d.qual.length===ev.n&&(!ev.pre||d.rank.every(Boolean)):ev.qs.every(q=>d.ans[q.id]);};
 function renderBar(){
  const ev=E(),d=S.draft,p=$('#prog'),nx=$('#next'),L=lastStep();
  $('#act').hidden=locked();$('#prev').style.visibility=S.step>1?'visible':'hidden';
- if(S.step<L){const n=d.qual.length;p.innerHTML=n+' / '+ev.n+'<small>'+(n<ev.n?'Encore '+(ev.n-n)+' à choisir':'Parfait, c’est complet')+'</small>';nx.textContent='Suivant';nx.disabled=n!==ev.n;return;}
+ if(S.step<L){$('#allck').hidden=true;const n=d.qual.length;p.innerHTML=n+' / '+ev.n+'<small>'+(n<ev.n?'Encore '+(ev.n-n)+' à choisir':'Parfait, c’est complet')+'</small>';nx.textContent='Suivant';nx.disabled=n!==ev.n;return;}
  const saved=!S.dirty&&mine(ev),cnt=isSel(ev)?(ev.pre?d.rank.filter(Boolean).length+' / '+ev.k:d.qual.length+' / '+ev.n):ev.qs.filter(q=>d.ans[q.id]).length+' / '+ev.qs.length;
  p.innerHTML=(saved?'Prono enregistré ✓':cnt)+'<small>'+(saved?'Modifiable jusqu’à la clôture':'Plus qu’à valider')+'</small>';
  nx.textContent=saved?'C’est validé':'Valider';nx.disabled=!canEdit()||!draftOk()||!!saved;
+ const ab=$('#allck');if(saved)ab.hidden=true;else renderAll(ab,ev);
 }
 function renderPlay(){
  const ev=E();$('#noev').hidden=!!ev;
@@ -790,14 +799,15 @@ $('#next').addEventListener('click',async()=>{
  const ev=E(),d=S.draft,nx=$('#next');nx.disabled=true;nx.textContent='…';
  const data=isSel(ev)?{qual:d.qual,rank:ev.pre?d.rank:[],bonus:d.bonus}:{ans:d.ans};
  S.dirty=false;
- if(await act('POST','pick',{event:ev.id,kind:'pre',data})){S.editing=false;say('C’est enregistré ! Tu peux encore changer d’avis jusqu’à la clôture.');confetti();}
+ if(await act('POST','pick',{event:ev.id,kind:'pre',data,all:wantAll(ev)})){S.editing=false;const m=allMsg();say('C’est enregistré !'+(m||' Tu peux encore changer d’avis jusqu’à la clôture.'),false,!!m);confetti();}
  else S.dirty=true;
  render();
 });
 $('#rc-edit').addEventListener('click',()=>{S.editing=true;S.step=1;renderPlay();});
 $('#sec-save').addEventListener('click',async()=>{
  const ev=E();$('#sec-save').disabled=true;
- if(await act('POST','pick',{event:ev.id,kind:'second',data:{second:S.sec.rank}})){S.sec.dirty=false;say((ev.bareme==='potes'?'Finalistes enregistrés':'2e chance enregistrée')+'. Croise les doigts !');confetti();}
+ const sd={second:S.sec.rank.slice()};
+ if(await act('POST','pick',{event:ev.id,kind:'second',data:sd,all:wantAll(ev)})){S.sec.dirty=false;const m=allMsg();say((ev.bareme==='potes'?'Finalistes enregistrés':'2e chance enregistrée')+'.'+(m||' Croise les doigts !'),false,!!m);confetti();}
  render();
 });
 $('#save-res').addEventListener('click',async()=>{
@@ -939,6 +949,17 @@ document.addEventListener('click',async e=>{
  const cp=e.target.closest('[data-copy]');if(cp){try{await navigator.clipboard.writeText(cp.dataset.copy);say('Lien copié.');}catch{say('Copie impossible : sélectionne le lien.',true);}return;}
  const rm=e.target.closest('[data-admrm]');if(rm){if(!confirm('Retirer '+rm.dataset.admrm+' des administrateurs ?'))return;try{await call('POST','admins',{email:rm.dataset.admrm,remove:true});loadTeam();}catch(err){say(err.message,true);}}
 });
+
+/* ---------- Admin : contrôle « mêmes choix dans toutes mes ligues » ---------- */
+const STL={incomplete:'✋ top 5 manquant (Express)',ok:'✅ à jour',copied:'✅ à jour',todo:'⚠️ à rattraper',fixed:'🔧 rattrapé',closed:'⛔ fermé (fait trop tard)'};
+async function allCheck(fix){const box=$('#allres');box.innerHTML='<p class="mute">…</p>';
+ try{const d=await call(fix?'POST':'GET','allcheck',fix?{fix:true}:undefined);
+  const bad=d.players.filter(p=>p.leagues.some(x=>x.st!=='ok'&&x.st!=='copied'));
+  box.innerHTML='<p><b>'+d.players.length+'</b> joueur'+(d.players.length>1?'s ont':' a')+' utilisé l’option · <b>'+d.ok+'</b> ligue'+(d.ok>1?'s':'')+' à jour'+(d.todo?' · <b>'+d.todo+'</b> à rattraper':'')+(d.fixed?' · <b>'+d.fixed+'</b> rattrapée'+(d.fixed>1?'s':''):'')+(d.closed?' · '+d.closed+' fermée'+(d.closed>1?'s':''):'')+'</p>'+
+   (d.todo?'<button class="btn sm" type="button" id="allfix">🔧 Tout rattraper</button>':'<p class="okmsg">Tout est comptabilisé.</p>')+
+   (bad.length?'<ul class="oul">'+bad.map(p=>'<li><details><summary><b>'+esc(p.nick||p.name)+'</b><span>'+esc(p.name)+'</span></summary><div class="od">'+p.leagues.map(x=>esc(x.name)+' : '+STL[x.st]).join('<br>')+'</div></details></li>').join('')+'</ul>':'');
+ }catch(e){box.innerHTML='<p class="mute">'+esc(e.message)+'</p>';}}
+document.addEventListener('click',e=>{if(e.target.closest('#allchk'))allCheck(false);if(e.target.closest('#allfix')){if(confirm('Recopier les pronos manquants dans les ligues concernées ?'))allCheck(true);}});
 
 /* ---------- Démarrage ---------- */
 const ref=location.hash.match(/^#join=([A-Za-z0-9-]{12,18})$/)?.[1];

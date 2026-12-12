@@ -5,6 +5,7 @@ export function memoryStore(){
  const L=new Map(),M=new Map(),EV=new Map(),EN=new Map(),VO=new Map(),PO=[],A=new Map(),SE=new Map();
  const META=new Map();
  return {
+  async metaKeys(p){return [...META.keys()].filter(k=>k.startsWith(p));},
   async getMeta(k){return copy(META.get(k))??null;},
   async setMeta(k,v){if(v==null)META.delete(k);else META.set(k,copy(v));},
   async setPassword(id,pwhash,salt){const a=A.get(id);if(a)Object.assign(a,{pwhash,salt});for(const [h,x] of [...SE])if(x===id)SE.delete(h);},

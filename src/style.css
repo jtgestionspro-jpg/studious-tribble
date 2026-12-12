@@ -794,3 +794,10 @@ body.forum-open #gnav{z-index:80}
 #rslist li.mute,#admlist li.mute{display:block;border:0}
 #rsn[hidden]{display:none}
 .linkbtn[hidden]{display:none}
+
+/* V23 : mêmes choix dans toutes mes ligues */
+.act{flex-wrap:wrap}
+.allck{flex-basis:100%;order:-1;display:flex;align-items:center;gap:.45rem;font-size:.85rem;font-weight:600;padding:.1rem .5rem 0;cursor:pointer}
+.allck input{width:1.15rem;height:1.15rem;accent-color:#e11d48;flex:none;margin:0}
+.allck[hidden]{display:none}
+#allck2{flex-basis:auto;order:0}

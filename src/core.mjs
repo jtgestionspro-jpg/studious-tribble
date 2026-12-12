@@ -96,6 +96,49 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
   }
   throw fail(409,'Trop de joueurs portent déjà ce nom dans la ligue.');
  }
+
+ /** L'événement tel qu'il se joue dans la ligue du membre (un événement officiel suit la règle de la ligue). */
+ async function evFor(m,id){
+  let {ev,row}=await event(m,id);
+  if(row.league===GLOBAL){const lg=await store.league(m.league),lb=isPub(m.league)?(m.league===GLOBAL&&Object.hasOwn(BAR,lg?.bareme)?lg.bareme:PUBRULE[m.league]):Object.hasOwn(BAR,lg?.bareme)?lg.bareme:null;if(lb&&lb!==ev.bareme)ev=resolve({...row,bareme:lb});}
+  return {ev,row};
+ }
+ async function savePick(m,id,kind,body,now){
+  const {ev,row}=await evFor(m,id);
+  const old=await store.entry(m.id,ev.id,m.league);
+  if(kind==='second'&&!secOpen(ev))throw fail(409,'Cette étape est fermée.');
+  const data=checkPick(ev,kind,body,old,now);
+  if(!await store.putEntry(m.id,ev.id,data,now,kind==='second'?{phase:'second'}:{phase:'open',lockAfter:now},m.league))throw fail(409,'L’étape vient de fermer.');
+  return {ev,row,data};
+ }
+ const part=(kind,d)=>d?(kind==='second'?{second:d.second||[]}:{qual:d.qual||[],rank:d.rank||[],bonus:d.bonus||{}}):null;
+ const eqp=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ /** Compare (mode check), recopie normalement (copy) ou rattrape en tant qu'admin (fix) le prono « toutes mes ligues ».
+  * En rattrapage, un prono n'est recopié que s'il a été fait quand la ligue l'acceptait encore (avant sa clôture). */
+ async function syncAll(acc,rec,now,mode,only){
+  const out=[];
+  for(const l of await store.leaguesOf(acc.id)){
+   const m=await store.memberOf(acc.id,l.id);if(!m)continue;
+   let ev,row;try{({ev,row}=await evFor(m,rec.ev));}catch{continue;}
+   const name=l.id===GLOBAL?'Ligue générale':isPub(l.id)?'Compétition publique':l.name;
+   const cur=await store.entry(m.id,ev.id,m.league);let next=cur?{...cur}:null,st='ok';
+   for(const kind of only?[only]:['pre','second']){
+    // Règle 1 : pas de top 5 au tour 1 ; Express : top 5 obligatoire dès le départ.
+    let want=rec[kind];if(want&&kind==='pre'&&!ev.pre)want={...want,rank:[]};
+    if(!want||eqp(part(kind,cur),want)||rec.skip?.[l.id+'|'+kind])continue;
+    if(kind==='pre'&&ev.pre&&(want.rank||[]).length!==ev.k){st='incomplete';continue;}
+    if(kind==='second'&&!ev.second)continue;
+    const fair=kind==='pre'?rec.preAt<ev.lockAt:true;
+    if(mode==='check'){st=fair?'todo':'closed';continue;}
+    if(mode==='copy'){try{await savePick(m,rec.ev,kind,want,now);next=await store.entry(m.id,ev.id,m.league);if(st==='ok')st='copied';}catch(e){st=e.status===400?'incomplete':'closed';}continue;}
+    if(!fair){st='closed';continue;}
+    next={...(next||{qual:[],rank:[],bonus:{}}),...want};st='fixed';
+   }
+   if(mode==='fix'&&st==='fixed'&&!await store.putEntry(m.id,ev.id,next,now,{phase:row.phase,lockAfter:-1},m.league))st='todo';
+   if(l.id!==rec.src||st!=='ok')out.push({league:l.id,name,st});
+  }
+  return out;
+ }
  async function session(acc,now){const t=hex(32);await store.addSession(await hash(t),acc.id,now);return t;}
  const admin=m=>{if(m.role!=='admin')throw fail(403,'Réservé à la personne qui organise la ligue.');};
  async function event(m,id){
@@ -200,6 +243,18 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
    }
    const acc=await account(token);
    if(method==='POST'&&action==='logout'){await store.deleteSession(await hash(token));return {status:200,data:{out:true}};}
+   // Contrôle de l'option « mêmes choix dans toutes mes ligues » : vérifier, puis rattraper (même le lendemain).
+   if(action==='allcheck'){
+    if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
+    const fix=method==='POST'&&body.fix===true,players=[];
+    for(const k of (await store.metaKeys('allpick:')).slice(0,5000)){
+     const rec=await store.getMeta(k);if(!rec?.email)continue;const a=await store.accountByEmail(rec.email);if(!a||'allpick:'+a.id!==k)continue;
+     const r=await syncAll(a,rec,now,fix?'fix':'check');
+     players.push({name:a.first+' '+a.last,nick:a.nick||'',email:a.email,leagues:r});
+    }
+    const c=st=>players.reduce((n,p)=>n+p.leagues.filter(x=>x.st===st).length,0);
+    return {status:200,data:{players,ok:c('ok')+c('copied'),todo:c('todo'),fixed:c('fixed'),closed:c('closed')}};
+   }
    // Équipe de l'appli : administrateurs ajoutés et liens de nouveau mot de passe.
    if(action==='admins'||action==='resets'||action==='resetlink'){
     if(!isOwner(acc))throw fail(403,'Réservé à l’équipe de l’appli.');
@@ -297,13 +352,19 @@ export function createCore(store,clock=()=>Date.now(),opts={}){
     await store.setBareme(m.league,body.bareme);return {status:200,data:{saved:true}};
    }
    if(method==='POST'&&action==='pick'){
-    let {ev,row}=await event(m,body.event);const kind=body.kind==='second'?'second':'pre';
-    // Un événement officiel se joue avec la règle de la ligue (ex. Express ferme à 21 h 10 et n'a pas d'étape 2).
-    if(row.league===GLOBAL){const lg=await store.league(m.league),lb=isPub(m.league)?(m.league===GLOBAL&&Object.hasOwn(BAR,lg?.bareme)?lg.bareme:PUBRULE[m.league]):Object.hasOwn(BAR,lg?.bareme)?lg.bareme:null;if(lb&&lb!==ev.bareme)ev=resolve({...row,bareme:lb});}
-    const old=await store.entry(m.id,ev.id,m.league);
-    if(kind==='second'&&!secOpen(ev))throw fail(409,'Cette étape est fermée.');
-    const data=checkPick(ev,kind,body.data,old,now);
-    if(!await store.putEntry(m.id,ev.id,data,now,kind==='second'?{phase:'second'}:{phase:'open',lockAfter:now},m.league))throw fail(409,'L’étape vient de fermer.');
+    const kind=body.kind==='second'?'second':'pre';
+    const {ev,row,data}=await savePick(m,body.event,kind,body.data,now);
+    // Option « mêmes choix dans toutes mes ligues » : on garde la trace (pour vérifier et rattraper plus tard) et on recopie.
+    if(body.all===true&&row.league===GLOBAL){
+     const key='allpick:'+acc.id,prev=await store.getMeta(key),base0=prev&&prev.ev===row.id?prev:{};
+     const pd=part(kind,data);if(kind==='pre'&&!pd.rank.length&&Array.isArray(body.data?.rank)){const rk=[...new Set(body.data.rank)].filter(x=>pd.qual.includes(x));if(rk.length===5)pd.rank=rk;}
+     const rec={...base0,ev:row.id,email:acc.emailkey,src:m.league,[kind]:pd,[kind+'At']:now,skip:Object.fromEntries(Object.entries(base0.skip||{}).filter(([k])=>!k.endsWith('|'+kind)))};
+     await store.setMeta(key,rec);
+     const r=await syncAll(acc,rec,now,'copy',kind);
+     return {status:200,data:{saved:true,copied:r.filter(x=>x.st==='copied'||x.st==='ok').length,failed:r.filter(x=>x.st==='closed').map(x=>x.name),incomplete:r.filter(x=>x.st==='incomplete').map(x=>x.name)}};
+    }
+    // Prono changé dans une seule ligue, sans l'option : cette ligue garde ses choix (le rattrapage ne l'écrase pas).
+    if(row.league===GLOBAL){const key='allpick:'+acc.id,prev=await store.getMeta(key);if(prev&&prev.ev===row.id&&!prev.skip?.[m.league+'|'+kind])await store.setMeta(key,{...prev,skip:{...prev.skip,[m.league+'|'+kind]:now}});}
     return {status:200,data:{saved:true}};
    }
    if(method==='POST'&&action==='vote'){
