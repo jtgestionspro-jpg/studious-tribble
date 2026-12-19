@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon cap</title>
+<meta name="claude:search" content="Application douce pour faire le point sur son travail et sa reconversion, seul chez soi : un chemin en cinq étapes illustré de paysages (aube, mer, montagne, jardin), des questions simples, une image personnelle écrite par Claude à chaque étape, un carnet et un exercice de respiration. Couleurs lagon, sable et lever de soleil, lettres arrondies. Genre : journal guidé, auto-coaching, bilan personnel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1f27);--ink:light-dark(#1d3540,#e7f0f2);--soft:light-dark(#557079,#a9c0c6);
+--lagon:light-dark(#2a7f9e,#5fb4d1);--lagon2:light-dark(#e3f1f6,#14323d);--sand:light-dark(#f6ecdc,#2a2a24);
+--sun:#f28c6b;--sunink:light-dark(#b4502f,#ffab8f);--card:light-dark(#ffffff,#122a34);--line:light-dark(#d5e5ea,#24434f);
+--sky1:light-dark(#fde3cf,#1b3446);--sky2:light-dark(#cfe7f1,#0d1f27);--h1:light-dark(#a9d3c4,#24525a);--h2:light-dark(#7fbcae,#1c434b);--h3:light-dark(#4f9a8f,#163940)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.65 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:Nunito,system-ui,sans-serif;line-height:1.12;margin:0 0 .45em;font-weight:800}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(25px,3.4vw,34px)}h3{font-size:20px;font-weight:700}
+p{margin:0 0 .9em}
+.pad{padding-left:max(5vw,18px);padding-right:max(5vw,18px)}
+.wrap{max-width:860px;margin:0 auto}
+.lead{font-size:19px;color:var(--soft)}
+header{display:flex;align-items:center;justify-content:space-between;padding-top:14px;padding-bottom:6px}
+.logo{font:800 22px Nunito,sans-serif;display:flex;gap:8px;align-items:center;color:var(--lagon)}
+.help{font:600 15px "Nunito Sans",sans-serif;background:none;border:0;color:var(--sunink);text-decoration:underline;min-height:44px;cursor:pointer}
+.scene{display:block;width:100%;height:auto;border-radius:24px}
+.hero{margin-top:8px}
+.hero .scene{max-height:46vh;object-fit:cover}
+button,.btn{font:700 17px Nunito,sans-serif;border-radius:999px;min-height:50px;padding:12px 26px;cursor:pointer;border:2px solid var(--lagon);background:transparent;color:var(--lagon)}
+button.main{background:var(--lagon);color:#fff;border-color:var(--lagon)}
+:root[data-theme=dark] button.main{color:#0d1f27}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.main{color:#0d1f27}}
+button.soft{border-color:var(--line);color:var(--ink);background:var(--card)}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+section{padding-bottom:40px}
+label{display:block;font:700 18px/1.35 Nunito,sans-serif;margin:22px 0 8px}
+.hint{display:block;font:400 15px "Nunito Sans",sans-serif;color:var(--soft);margin-top:2px}
+input,textarea{width:100%;font:17px/1.5 "Nunito Sans",sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px;min-height:50px}
+textarea{min-height:110px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{font:600 16px "Nunito Sans",sans-serif;border:2px solid var(--line);background:var(--card);color:var(--ink);min-height:46px;padding:8px 16px}
+.chip[aria-pressed=true]{background:var(--lagon2);border-color:var(--lagon);color:var(--ink)}
+/* chemin */
+.path{position:relative;display:flex;flex-direction:column;gap:14px;margin-top:22px}
+.path::before{content:"";position:absolute;left:31px;top:30px;bottom:30px;border-left:3px dashed var(--line)}
+.stone{position:relative;display:flex;gap:16px;align-items:center;text-align:left;width:100%;border:0;background:var(--card);border-radius:22px;padding:14px 18px 14px 12px;min-height:84px;box-shadow:0 1px 0 var(--line),0 0 0 2px var(--line) inset;color:var(--ink);font:inherit;cursor:pointer}
+.stone[disabled]{cursor:default;opacity:.6}
+.stone .dot{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--lagon2);color:var(--lagon);font:800 18px Nunito,sans-serif;margin-left:0}
+.stone.done .dot{background:var(--lagon);color:#fff}
+.stone.now{box-shadow:0 0 0 3px var(--sun) inset}
+.stone.now .dot{background:var(--sun);color:#fff}
+.stone b{display:block;font:800 19px Nunito,sans-serif}
+.stone small{color:var(--soft);font-size:15px}
+.progress{height:10px;border-radius:99px;background:var(--lagon2);overflow:hidden;margin:6px 0 4px}
+.progress span{display:block;height:100%;background:var(--lagon);border-radius:99px;transition:width .6s}
+.read{background:var(--sand);border-radius:22px;padding:22px;margin:16px 0}
+.read p:last-child{margin:0}
+.gift{background:var(--card);border-radius:24px;overflow:hidden;box-shadow:0 0 0 2px var(--line) inset;margin-top:22px;animation:rise .7s ease both}
+.gift .txt{padding:20px 22px 22px}
+.gift h3{font-size:24px}
+.gift .q{font-style:italic;color:var(--lagon);margin-top:10px}
+.gift .gentle{color:var(--sunink);font-weight:600}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.defi{border-left:4px solid var(--sun);padding:6px 0 6px 14px;margin:18px 0}
+.care{background:var(--sand);border-radius:22px;padding:20px;margin-top:18px}
+.care b{color:var(--sunink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
+.note{font-size:14px;color:var(--soft)}
+.busy{display:flex;align-items:center;gap:12px;color:var(--soft);padding:18px 0}
+.busy i{width:14px;height:14px;border-radius:50%;background:var(--sun);animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.3;transform:scale(.6)}}
+/* respiration */
+.breath{display:grid;place-items:center;padding:24px 0}
+.ball{width:min(62vw,260px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffd9c7,var(--sun));display:grid;place-items:center;transform:scale(.6);transition:transform 5s ease-in-out}
+.ball.in{transform:scale(1)}
+.ball span{font:800 22px Nunito,sans-serif;color:#5a2414}
+/* barre du bas */
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;background:var(--bg);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+.tabs a{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:var(--soft);font:700 14px Nunito,sans-serif;min-height:56px;justify-content:center;border-radius:14px}
+.tabs a[aria-current=page]{color:var(--lagon);background:var(--lagon2)}
+.tabs svg{width:24px;height:24px}
+.overlay{position:fixed;inset:0;background:rgb(10 25 32/.45);display:grid;place-items:center;padding:18px;z-index:9}
+.dialog{background:var(--bg);border-radius:24px;padding:24px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
+.dialog ul{padding-left:1.2em}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:600;z-index:8;max-width:90vw}
+.banner{background:var(--sand);border-radius:16px;padding:10px 14px;font-size:15px;margin-top:8px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pad"><div class="wrap">
+ <header>
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M13 5l3 8-3 8-3-8z" fill="#f28c6b"/></svg>Mon cap</div>
+  <button class="help" id="help-btn" type="button">Ça ne va pas du tout ?</button>
+ </header>
+ <div class="banner" id="banner" hidden></div>
+
+ <!-- ACCUEIL -->
+ <section id="v-accueil" hidden>
+  <div class="hero" id="hero"></div>
+  <h1 style="margin-top:22px">Tu te poses des questions sur ton travail ?</h1>
+  <p class="lead">Ici, pas de test ni de bonne réponse. On avance doucement, une étape à la fois, avec des images tirées de ta vie à toi.</p>
+  <form id="o-form">
+   <label for="o-prenom">Comment veux-tu qu'on t'appelle ?<span class="hint">Un prénom ou un surnom, si tu veux.</span></label>
+   <input id="o-prenom" autocomplete="given-name">
+   <label>Qu'est-ce qui t'amène ?<span class="hint">Choisis ce qui te ressemble, même plusieurs.</span></label>
+   <div class="chips" id="o-raisons"></div>
+   <label>Qu'est-ce que tu aimes dans la vie ?<span class="hint">Tes images viendront de là.</span></label>
+   <div class="chips" id="o-univers"></div>
+   <label for="o-passions">Raconte un peu<span class="hint">Un sport, une passion, ta famille, un lieu que tu aimes…</span></label>
+   <textarea id="o-passions" placeholder="Ex. : je cours le dimanche matin, j'adore cuisiner pour mes amis, la mer me calme"></textarea>
+   <label for="o-metier">Ton travail aujourd'hui<span class="hint">En une phrase, si tu le souhaites.</span></label>
+   <input id="o-metier" autocomplete="off">
+   <div class="row" style="margin-top:26px"><button class="main" type="submit">Commencer mon chemin</button></div>
+   <p class="note" style="margin-top:14px">Ce que tu écris reste dans ton espace privé. Mon cap t'aide à réfléchir : il ne remplace ni un coach, ni un médecin, ni un psychologue.</p>
+  </form>
+ </section>
+
+ <!-- CHEMIN -->
+ <section id="v-chemin" hidden>
+  <div class="hero" id="hero2"></div>
+  <h2 style="margin-top:20px" id="c-hello">Ton chemin</h2>
+  <p class="lead" id="c-sub">Cinq étapes, à ton rythme. Une par semaine, c'est très bien.</p>
+  <div class="progress" aria-hidden="true"><span id="c-bar" style="width:0"></span></div>
+  <p class="note" id="c-count"></p>
+  <div class="path" id="c-path"></div>
+  <div class="care" id="c-coach" hidden>
+   <h3>Tu as fait tout le chemin</h3>
+   <p>Bravo. Ton bilan rassemble ce que tu as découvert. Tu peux le relire, le garder, ou le partager avec un coach pour aller plus loin.</p>
+   <div class="row"><button class="main" type="button" id="c-bilan">Voir mon bilan</button></div>
+  </div>
+ </section>
+
+ <!-- ÉTAPE -->
+ <section id="v-etape" hidden>
+  <button class="help" type="button" id="e-back" style="text-decoration:none;color:var(--lagon);padding:0">← Mon chemin</button>
+  <div id="e-scene" style="margin-top:6px"></div>
+  <p class="note" id="e-num" style="margin:14px 0 4px"></p>
+  <h2 id="e-title"></h2>
+  <div class="read" id="e-read"></div>
+  <form id="e-form"></form>
+  <div id="e-out" aria-live="polite"></div>
+ </section>
+
+ <!-- CARNET -->
+ <section id="v-carnet" hidden>
+  <h2 style="margin-top:12px">Mon carnet</h2>
+  <p class="lead">Les images qui t'ont été offertes en chemin, et ce que tu as écrit.</p>
+  <div class="cards" id="k-images"></div>
+  <div id="k-bilan"></div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:30px 0">
+  <h3>Mes réponses</h3>
+  <div id="k-answers"></div>
+  <div class="row" style="margin-top:20px"><button class="soft" type="button" id="k-copy">Copier mon carnet</button><button class="soft" type="button" id="k-reset">Tout effacer</button></div>
+ </section>
+
+ <!-- RESPIRER -->
+ <section id="v-respirer" hidden>
+  <h2 style="margin-top:12px">Un moment pour respirer</h2>
+  <p class="lead">Cinq secondes pour inspirer, cinq pour expirer. Suis la bulle. C'est tout.</p>
+  <div class="breath"><div class="ball" id="r-ball"><span id="r-word">Prêt·e ?</span></div></div>
+  <p class="note" id="r-left" style="text-align:center"></p>
+  <div class="row" style="justify-content:center"><button class="soft" type="button" data-min="1">1 minute</button><button class="main" type="button" data-min="3">3 minutes</button><button class="soft" type="button" data-min="5">5 minutes</button><button class="soft" type="button" id="r-stop" hidden>Arrêter</button></div>
+ </section>
+</div></div>
+
+<nav class="tabs" id="tabs" aria-label="Sections">
+ <a href="#chemin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20c0-4 4-4 4-8s-4-4-4-8M15 20c0-4 4-4 4-8s-4-4-4-8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>Chemin</a>
+ <a href="#carnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h11a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/></svg>Carnet</a>
+ <a href="#respirer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>Respirer</a>
+</nav>
+
+<div class="overlay" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-t">
+ <div class="dialog">
+  <h3 id="help-t">Tu n'as pas à traverser ça seul·e</h3>
+  <p>Si tu te sens à bout, très triste depuis longtemps, ou si tu as des idées noires, parles-en à quelqu'un dès maintenant.</p>
+  <ul>
+   <li><b>3114</b> : numéro national de prévention du suicide, gratuit, 24 h/24 (France).</li>
+   <li><b>15</b> ou <b>112</b> : urgence médicale.</li>
+   <li>Ton médecin traitant, pour l'épuisement ou le burn-out.</li>
+  </ul>
+  <p class="note">Mon cap est un outil de réflexion. Il ne remplace pas un professionnel de santé.</p>
+  <div class="row"><button class="main" type="button" id="help-close">J'ai compris</button></div>
+ </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tt;const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3200)};
+
+const RAISONS=["Je m'ennuie","Je suis fatigué·e","J'ai envie d'autre chose","On me pousse à changer","Je ne sais pas trop","J'ai un projet en tête"];
+const UNIVERS=['La mer','La montagne','Le jardin','La forêt','Le sport','La cuisine','La musique','Les voyages','La famille','Créer de mes mains'];
+const SCENES=['aube','mer','montagne','jardin','foret','ciel'];
+
+const STEPS=[
+ {k:'point',t:'Faire le point',s:'aube',sub:'Regarder où tu en es, sans te juger',
+  read:["Avant de chercher où aller, on regarde où l'on est. Comme un randonneur qui s'arrête, pose son sac et regarde autour de lui.","Il n'y a rien à réussir ici. Écris comme ça vient, même trois mots."],
+  q:["Qu'est-ce qui te pèse aujourd'hui dans ton travail ?","Qu'est-ce qui te donne encore de l'énergie, même un peu ?","Si ta situation était une météo, laquelle serait-elle ?"],
+  defi:"Cette semaine, note chaque soir un moment où tu t'es senti·e vivant·e, même minuscule."},
+ {k:'valeurs',t:'Ce qui compte pour moi',s:'jardin',sub:'Retrouver ce qui te ressemble',
+  read:["Un jardin ne pousse pas partout pareil. Ce qui compte pour toi, c'est ta terre : ce qui te fait grandir, et ce qui t'assèche.","Tes réponses d'aujourd'hui serviront de boussole pour la suite."],
+  q:["Raconte un moment où tu as été fier·e de toi, au travail ou ailleurs.","Qu'est-ce que tu ne veux plus vivre ?","Trois mots qui comptent vraiment pour toi ?"],
+  defi:"Demande à deux proches : « D'après toi, dans quoi je suis bon·ne ? » Note leurs réponses."},
+ {k:'pistes',t:'Explorer des pistes',s:'mer',sub:'Ouvrir l\'horizon, sans s\'engager',
+  read:["Explorer, ce n'est pas encore choisir. C'est regarder l'horizon et remarquer les côtes qui t'attirent.","Autorise-toi les idées un peu folles : elles disent souvent quelque chose de vrai."],
+  q:["Si l'argent et le regard des autres ne comptaient pas, que ferais-tu de tes journées ?","Quels métiers, activités ou personnes t'intriguent ?","Que disent tes passions de toi ?"],
+  defi:"Écris trois pistes, même farfelues. Garde-les quelque part où tu les reverras."},
+ {k:'tester',t:'Goûter en vrai',s:'montagne',sub:'Faire un petit pas pour voir',
+  read:["On ne sait pas si un sentier nous plaît tant qu'on n'y a pas marché un peu. Pas besoin de tout quitter : on fait un essai.","La peur est normale. Elle montre juste que ça compte."],
+  q:["Quelle piste aimerais-tu goûter en premier ?","Qui pourrais-tu rencontrer qui la vit déjà ?","Qu'est-ce qui te fait peur là-dedans ?"],
+  defi:"Propose un café de vingt minutes à une personne qui fait ce métier ou cette activité."},
+ {k:'pas',t:'Mon prochain pas',s:'ciel',sub:'Choisir un premier pas, tout petit',
+  read:["Le plus long voyage commence par un pas, et il a le droit d'être petit.","Regarde le chemin parcouru : tu en sais déjà plus sur toi qu'au départ."],
+  q:["Qu'as-tu appris sur toi pendant ce chemin ?","Quel est ton plus petit prochain pas ?","De quel soutien aurais-tu besoin ?"],
+  defi:"Choisis une date pour ce premier pas et écris-la dans ton agenda."}
+];
+
+let st={profil:null,reponses:{},images:{},faits:[],bilan:null};
+let db=null,docPath='',ready=false,cur=0,sampleNS;
+
+/* ---------- illustrations ---------- */
+function scene(kind,h=260){
+ const id='g'+Math.random().toString(36).slice(2,7);
+ const sky=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky2)"/><stop offset="1" stop-color="var(--sky1)"/></linearGradient></defs><rect width="800" height="${h}" fill="url(#${id})"/>`;
+ const sun=(x,y,r=34)=>`<circle cx="${x}" cy="${y}" r="${r+18}" fill="#f28c6b" opacity=".18"/><circle cx="${x}" cy="${y}" r="${r}" fill="#f6a483"/>`;
+ const hills=`<path d="M0 ${h-90} C150 ${h-140} 300 ${h-70} 450 ${h-110} S700 ${h-150} 800 ${h-100} V${h} H0Z" fill="var(--h1)"/><path d="M0 ${h-50} C200 ${h-100} 380 ${h-30} 560 ${h-70} S760 ${h-80} 800 ${h-60} V${h} H0Z" fill="var(--h2)"/>`;
+ let body='';
+ if(kind==='aube')body=sun(560,h-120,40)+hills+`<path d="M330 ${h} C360 ${h-30} 420 ${h-40} 470 ${h-62} S540 ${h-92} 580 ${h-104}" fill="none" stroke="#f6ecdc" stroke-width="16" stroke-linecap="round" opacity=".9"/><path d="M0 ${h-18} C260 ${h-40} 520 ${h-6} 800 ${h-26} V${h} H0Z" fill="var(--h3)"/><g fill="var(--h3)"><path d="M120 ${h-120} l-14 36h28z"/><path d="M150 ${h-110} l-12 30h24z"/><rect x="117" y="${h-86}" width="6" height="10"/></g>`;
+ if(kind==='mer')body=sun(620,h-130,36)+`<rect y="${h-110}" width="800" height="110" fill="var(--lagon)" opacity=".55"/><path d="M0 ${h-80} q40 -12 80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 t80 0 V${h} H0Z" fill="var(--lagon)" opacity=".7"/><path d="M0 ${h-40} q50 -14 100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 V${h} H0Z" fill="var(--h3)" opacity=".8"/><g transform="translate(300 ${h-128})"><path d="M0 30 h90 l-14 16 h-62z" fill="#f6ecdc"/><path d="M44 28 V-30 L84 24z" fill="#ffffff"/><path d="M40 28 V-18 L8 24z" fill="#f6a483"/></g>`;
+ if(kind==='montagne')body=sun(180,h-150,30)+`<path d="M0 ${h-40} L210 ${h-200} L330 ${h-90} L470 ${h-230} L640 ${h-60} L720 ${h-120} L800 ${h-70} V${h} H0Z" fill="var(--h2)"/><path d="M470 ${h-230} L430 ${h-170} L455 ${h-178} L480 ${h-160} L510 ${h-180}Z" fill="#ffffff" opacity=".9"/><path d="M210 ${h-200} L180 ${h-160} L215 ${h-168} L240 ${h-150}Z" fill="#ffffff" opacity=".8"/><path d="M0 ${h-20} C240 ${h-60} 520 ${h-10} 800 ${h-36} V${h} H0Z" fill="var(--h3)"/><path d="M470 ${h-230} v-34 l26 10 -26 10" stroke="var(--ink)" stroke-width="3" fill="#f28c6b"/>`;
+ if(kind==='jardin')body=sun(640,h-160,30)+`<path d="M0 ${h-60} C220 ${h-90} 560 ${h-50} 800 ${h-80} V${h} H0Z" fill="var(--h1)"/><rect y="${h-44}" width="800" height="44" fill="#a7774f" opacity=".75"/>`+[160,330,500].map((x,i)=>`<g transform="translate(${x} ${h-44})"><path d="M0 0 C0 -40 4 -70 0 -${90+i*30}" stroke="var(--h3)" stroke-width="5" fill="none"/><path d="M0 -50 C-30 -60 -44 -40 -40 -30 C-20 -28 -6 -36 0 -50Z" fill="var(--h2)"/><path d="M0 -${70+i*20} C30 -${84+i*20} 46 -${64+i*20} 40 -${52+i*20} C20 -${50+i*20} 6 -${58+i*20} 0 -${70+i*20}Z" fill="var(--h2)"/>${i===2?`<circle cx="0" cy="-${96+i*30}" r="14" fill="#f6a483"/><circle cx="0" cy="-${96+i*30}" r="5" fill="#ffd27a"/>`:''}</g>`).join('');
+ if(kind==='foret')body=sun(400,h-150,30)+hills+[60,140,220,560,640,720].map((x,i)=>`<g transform="translate(${x} ${h-30-(i%2)*14})"><rect x="-4" y="-20" width="8" height="22" fill="#7a5a3c"/><path d="M0 -${110-(i%3)*14} L-34 -20 H34Z" fill="var(--h3)"/></g>`).join('')+`<path d="M330 ${h} C380 ${h-40} 420 ${h-60} 400 ${h-100}" stroke="#f6ecdc" stroke-width="14" fill="none" stroke-linecap="round"/>`;
+ if(kind==='ciel')body=sun(400,h-90,44)+`<g fill="#ffffff" opacity=".85"><ellipse cx="170" cy="70" rx="70" ry="20"/><ellipse cx="210" cy="58" rx="44" ry="22"/><ellipse cx="620" cy="96" rx="80" ry="20"/><ellipse cx="660" cy="84" rx="40" ry="18"/></g><g stroke="var(--ink)" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"><path d="M300 90 q10 -10 20 0 q10 -10 20 0"/><path d="M350 70 q8 -8 16 0 q8 -8 16 0"/><path d="M470 110 q8 -8 16 0 q8 -8 16 0"/></g><path d="M0 ${h-40} C200 ${h-70} 600 ${h-20} 800 ${h-50} V${h} H0Z" fill="var(--h2)"/>`;
+ return `<svg class="scene" viewBox="0 0 800 ${h}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Paysage : ${esc(kind)}">${sky}${body}</svg>`;
+}
+
+/* ---------- stockage ---------- */
+async function persist(){
+ if(!db)return;
+ try{await db.doc(docPath).set(JSON.parse(JSON.stringify({...st,maj:Date.now()})))}catch(e){toast("L'enregistrement n'a pas marché, réessaie dans un moment")}
+}
+function banner(t){$('banner').textContent=t;$('banner').hidden=!t}
+async function connect(){
+ const timer=setTimeout(()=>{if(!ready){ready=true;banner("Ton espace ne répond pas pour l'instant : ce que tu écris ne sera pas gardé.");route()}},12000);
+ try{
+  if(!window.claude?.use)throw 0;
+  const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!d||!u)throw 0;const id=await u.id();if(!id)throw 0;
+  db=d;docPath='data/users/'+id+'/lists/moncap/etat';
+  const snap=await db.doc(docPath).get();
+  if(snap.exists){const v=snap.data();st={profil:v.profil||null,reponses:v.reponses||{},images:v.images||{},faits:v.faits||[],bilan:v.bilan||null}}
+  clearTimeout(timer);ready=true;route();
+ }catch(e){clearTimeout(timer);ready=true;banner("Mode découverte : connecte-toi à Claude pour garder ton chemin.");route()}
+}
+
+/* ---------- Claude ---------- */
+async function ask(p){
+ if(sampleNS===undefined)sampleNS=window.claude?.use?await claude.use('sample'):null;
+ if(!sampleNS)throw{message:"L'image personnelle n'est pas disponible ici."};
+ return sampleNS.json(p,{modelTier:'default'});
+}
+const errMsg=e=>e?.code==='rate_limited'?'Beaucoup de demandes en ce moment : réessaie dans une minute.':e?.code==='not_granted'?'Autorise Claude à répondre pour recevoir ton image.':"Ton image n'a pas pu être écrite cette fois. Réessaie dans un instant.";
+function profilTxt(){const p=st.profil||{};return `Prénom : ${p.prenom||'(non précisé)'}\nCe qui l'amène : ${(p.raisons||[]).join(', ')||'-'}\nCe qu'il ou elle aime : ${(p.univers||[]).join(', ')||'-'}\nEn ses mots : ${p.passions||'-'}\nTravail actuel : ${p.metier||'-'}`}
+const SAFE=`Règles : tu n'es ni thérapeute ni médecin, tu ne poses aucun diagnostic, tu ne donnes aucun conseil financier ou juridique. Ton ton est chaleureux, calme, simple, au tutoiement, jamais moralisateur, sans pression. Si les réponses montrent un épuisement sévère, une détresse forte ou des idées noires, mets "alerte": true et écris une phrase douce qui invite à en parler à un proche ou un professionnel.`;
+
+/* ---------- vues ---------- */
+const VIEWS=['accueil','chemin','etape','carnet','respirer'];
+function show(v){for(const x of VIEWS)$('v-'+x).hidden=x!==v;$('tabs').hidden=v==='accueil';document.querySelectorAll('#tabs a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+(v==='etape'?'chemin':v)?'page':'false'));scrollTo(0,0)}
+function route(){
+ if(!ready)return;
+ const h=location.hash.slice(1);
+ if(!st.profil){drawAccueil();return show('accueil')}
+ if(h==='carnet'){drawCarnet();return show('carnet')}
+ if(h==='respirer')return show('respirer');
+ if(h.startsWith('etape-')){const i=+h.split('-')[1];if(STEPS[i]&&i<=st.faits.length){cur=i;drawEtape();return show('etape')}}
+ drawChemin();show('chemin');
+}
+addEventListener('hashchange',route);
+
+function chips(el,list,sel){el.innerHTML=list.map(x=>`<button type="button" class="chip" aria-pressed="${sel.includes(x)}" data-v="${esc(x)}">${esc(x)}</button>`).join('');el.onclick=e=>{const b=e.target.closest('.chip');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')}}
+const pressed=el=>[...el.querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.v);
+
+function drawAccueil(){
+ $('hero').innerHTML=scene('aube',300);
+ const p=st.profil||{};chips($('o-raisons'),RAISONS,p.raisons||[]);chips($('o-univers'),UNIVERS,p.univers||[]);
+}
+$('o-form').onsubmit=e=>{e.preventDefault();
+ st.profil={prenom:$('o-prenom').value.trim(),raisons:pressed($('o-raisons')),univers:pressed($('o-univers')),passions:$('o-passions').value.trim(),metier:$('o-metier').value.trim()};
+ persist();location.hash='chemin';route();
+};
+
+function drawChemin(){
+ $('hero2').innerHTML=scene(STEPS[Math.min(st.faits.length,4)].s,220);
+ const n=st.faits.length,p=st.profil?.prenom;
+ $('c-hello').textContent=n?(p?`Content de te revoir, ${p}.`:'Content de te revoir.'):(p?`Bienvenue, ${p}.`:'Bienvenue.');
+ $('c-sub').textContent=n?'Reprends là où tu t\'étais arrêté·e. Rien ne presse.':'Cinq étapes, à ton rythme. Une par semaine, c\'est très bien.';
+ $('c-bar').style.width=(n*20)+'%';$('c-count').textContent=`${n} étape${n>1?'s':''} sur 5`;
+ $('c-path').innerHTML=STEPS.map((s,i)=>{const done=st.faits.includes(s.k),now=i===n,lock=i>n;return`<button type="button" class="stone${done?' done':''}${now?' now':''}" data-i="${i}" ${lock?'disabled':''}><span class="dot">${done?'✓':i+1}</span><span><b>${esc(s.t)}</b><small>${lock?'Se débloque après l\'étape précédente':esc(s.sub)}</small></span></button>`}).join('');
+ $('c-coach').hidden=n<5;
+}
+$('c-path').onclick=e=>{const b=e.target.closest('.stone');if(b&&!b.disabled)location.hash='etape-'+b.dataset.i};
+
+function giftHTML(g,s){return`<article class="gift">${scene(SCENES.includes(g.scene)?g.scene:s.s,200)}<div class="txt"><p class="note" style="margin:0 0 4px">Ton image</p><h3>${esc(g.titre)}</h3><p>${esc(g.image)}</p>${g.douce?`<p class="gentle">${esc(g.douce)}</p>`:''}${g.question?`<p class="q">${esc(g.question)}</p>`:''}</div></article>`}
+function careHTML(){return`<div class="care"><p><b>Prends soin de toi.</b> Ce que tu traverses a l'air lourd. Tu peux en parler à un proche, à ton médecin, ou appeler le <b>3114</b> (gratuit, 24 h/24) si tu as des idées noires.</p></div>`}
+
+function drawEtape(){
+ const s=STEPS[cur],r=st.reponses[s.k]||[];
+ $('e-scene').innerHTML=scene(s.s,220);
+ $('e-num').textContent=`Étape ${cur+1} sur 5`;$('e-title').textContent=s.t;
+ $('e-read').innerHTML=s.read.map(x=>`<p>${esc(x)}</p>`).join('');
+ $('e-form').innerHTML=s.q.map((q,i)=>`<label for="e-q${cur}-${i}">${esc(q)}</label><textarea id="e-q${cur}-${i}">${esc(r[i]||'')}</textarea>`).join('')+`<div class="row" style="margin-top:24px"><button class="main" type="submit" id="e-go">${st.images[s.k]?'Recevoir une nouvelle image':'Recevoir mon image'}</button><button class="soft" type="button" id="e-save">Garder pour plus tard</button></div>`;
+ const g=st.images[s.k];
+ $('e-out').innerHTML=g?giftHTML(g,s)+(g.alerte?careHTML():'')+defiHTML(s):'';
+}
+function defiHTML(s){const done=st.faits.includes(s.k);return`<div class="defi"><b>Ton petit défi</b><br>${esc(s.defi)}</div>${done?(cur<4?`<div class="row"><button class="main" type="button" data-go="${cur+1}">Étape suivante</button></div>`:''):`<div class="row"><button class="main" type="button" id="e-done">J'ai terminé cette étape</button></div>`}`}
+function readAnswers(){const s=STEPS[cur];st.reponses[s.k]=s.q.map((_,i)=>$(`e-q${cur}-${i}`)?.value.trim()||'')}
+$('e-back').onclick=()=>{location.hash='chemin'};
+$('e-form').addEventListener('click',e=>{if(e.target.id==='e-save'){readAnswers();persist();toast('Gardé. Reviens quand tu veux.')}});
+$('e-form').onsubmit=async e=>{e.preventDefault();
+ const s=STEPS[cur];readAnswers();const r=st.reponses[s.k];
+ if(!r.some(Boolean)){toast('Écris au moins quelques mots, même un seul.');return}
+ persist();
+ const go=$('e-go');go.disabled=true;$('e-out').innerHTML=`<div class="busy"><i></i>Ton image se dessine…</div>`;
+ const avant=STEPS.slice(0,cur).map(x=>{const g=st.images[x.k];return g?`${x.t} : « ${g.titre} »`:''}).filter(Boolean).join(' ; ');
+ try{
+  const g=await ask(`Tu accompagnes avec douceur une personne qui fait le point sur son travail, peut-être une reconversion. Tu lui offres une image, une métaphore tirée de SA vie (ce qu'elle aime), pour l'aider à voir sa situation autrement et à se sentir apaisée.\n\n${SAFE}\n\nPROFIL :\n${profilTxt()}\n\nÉTAPE ${cur+1} sur 5 : ${s.t}\n${s.q.map((q,i)=>`- ${q}\n  Réponse : ${r[i]||'(pas de réponse)'}`).join('\n')}\n${avant?`\nImages déjà offertes (ne pas répéter) : ${avant}`:''}\n\nRéponds uniquement en JSON : {"titre":"titre court et doux","image":"la métaphore en 3 à 5 phrases, concrète, tirée de ses goûts, qui reformule avec justesse ce qu'elle a écrit","douce":"une phrase d'encouragement simple","question":"une seule question ouverte pour continuer à y penser","scene":"un mot parmi ${SCENES.join(', ')} qui illustre le mieux l'image","alerte":false}`);
+  if(!g?.titre||!g?.image)throw{};
+  st.images[s.k]={titre:g.titre,image:g.image,douce:g.douce||'',question:g.question||'',scene:g.scene,alerte:!!g.alerte};
+  persist();drawEtape();
+ }catch(err){$('e-out').innerHTML=`<p class="care">${esc(errMsg(err))}</p>`+defiHTML(s)}
+ go.disabled=false;
+};
+$('e-out').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='e-done'){const s=STEPS[cur];readAnswers();if(!st.faits.includes(s.k))st.faits.push(s.k);persist();toast(cur<4?'Belle étape. Prends le temps de la laisser infuser.':'Tu as fait tout le chemin. Bravo.');location.hash=cur<4?'chemin':'carnet'}
+ if(b.dataset.go)location.hash='etape-'+b.dataset.go};
+
+/* ---------- carnet et bilan ---------- */
+function drawCarnet(){
+ const imgs=STEPS.filter(s=>st.images[s.k]);
+ $('k-images').innerHTML=imgs.length?imgs.map(s=>giftHTML(st.images[s.k],s).replace('<p class="note" style="margin:0 0 4px">Ton image</p>',`<p class="note" style="margin:0 0 4px">${esc(s.t)}</p>`)).join(''):`<div class="care" style="grid-column:1/-1"><p>Ton carnet est encore vide. Ta première image t'attend à l'étape « Faire le point ».</p></div>`;
+ $('k-answers').innerHTML=STEPS.filter(s=>(st.reponses[s.k]||[]).some(Boolean)).map(s=>`<details><summary style="font:700 18px Nunito,sans-serif;min-height:44px;cursor:pointer">${esc(s.t)}</summary>${s.q.map((q,i)=>st.reponses[s.k][i]?`<p><b>${esc(q)}</b><br>${esc(st.reponses[s.k][i])}</p>`:'').join('')}</details>`).join('')||'<p class="note">Rien encore.</p>';
+ const b=st.bilan;
+ $('k-bilan').innerHTML=st.faits.length>=5?`<div class="care"><h3>Mon bilan</h3>${b?`<p>${esc(b.synthese)}</p><p><b>Mes forces</b> : ${esc((b.forces||[]).join(', '))}</p><p><b>Ce qui compte pour moi</b> : ${esc((b.valeurs||[]).join(', '))}</p><p><b>Mes pistes</b> : ${esc((b.pistes||[]).join(', '))}</p><p><b>Mon prochain pas</b> : ${esc(b.pas)}</p><p class="note">Pour aller plus loin, un coach peut t'aider à transformer ces pistes en projet. Copie ton bilan et partage-le avec lui ou elle.</p><div class="row"><button class="main" type="button" id="k-bcopy">Copier mon bilan</button></div>`:`<p>Rassemble ce que tu as découvert sur ton chemin, en une page.</p><div class="row"><button class="main" type="button" id="k-bmake">Écrire mon bilan</button></div>`}</div>`:'';
+}
+function bilanTxt(){const b=st.bilan;return b?`Mon bilan · Mon cap\n\n${b.synthese}\n\nMes forces : ${(b.forces||[]).join(', ')}\nCe qui compte pour moi : ${(b.valeurs||[]).join(', ')}\nMes pistes : ${(b.pistes||[]).join(', ')}\nMon prochain pas : ${b.pas}`:''}
+function carnetTxt(){return STEPS.map(s=>{const g=st.images[s.k],r=st.reponses[s.k]||[];return`## ${s.t}\n${s.q.map((q,i)=>r[i]?`${q}\n${r[i]}`:'').filter(Boolean).join('\n\n')}${g?`\n\nMon image : ${g.titre}\n${g.image}`:''}`}).join('\n\n')+(st.bilan?'\n\n'+bilanTxt():'')}
+const copy=t=>navigator.clipboard?.writeText(t).then(()=>toast('Copié'),()=>toast('La copie a été refusée'));
+$('v-carnet').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='k-copy')copy(carnetTxt());
+ if(b.id==='k-bcopy')copy(bilanTxt());
+ if(b.id==='k-reset'){if(b.textContent!=='Vraiment tout effacer'){b.textContent='Vraiment tout effacer';return}st={profil:null,reponses:{},images:{},faits:[],bilan:null};await persist();location.hash='';route()}
+ if(b.id==='k-bmake'){b.disabled=true;b.textContent='Ton bilan s\'écrit…';
+  try{const r=await ask(`Tu rédiges le bilan bienveillant d'une personne qui vient de faire un parcours de réflexion sur son travail en 5 étapes.\n\n${SAFE}\n\nPROFIL :\n${profilTxt()}\n\nPARCOURS :\n${carnetTxt()}\n\nRéponds uniquement en JSON : {"synthese":"4 à 6 phrases, à la 2e personne, qui reflètent fidèlement son chemin","forces":["3 à 5 forces repérées"],"valeurs":["3 à 5 valeurs"],"pistes":["ses pistes, avec ses mots"],"pas":"son prochain pas, concret","alerte":false}`);
+   st.bilan=r;persist();drawCarnet();}catch(err){toast(errMsg(err));b.disabled=false;b.textContent='Écrire mon bilan'}}
+});
+$('c-bilan').onclick=()=>{location.hash='carnet'};
+
+/* ---------- respiration ---------- */
+let rt=null,rend=0;
+function stopBreath(){clearInterval(rt);rt=null;$('r-ball').classList.remove('in');$('r-word').textContent='Prêt·e ?';$('r-left').textContent='';$('r-stop').hidden=true}
+$('v-respirer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='r-stop')return stopBreath();
+ const m=+b.dataset.min;if(!m)return;stopBreath();rend=Date.now()+m*60000;$('r-stop').hidden=false;let inn=true;
+ const tick=()=>{const left=Math.max(0,Math.ceil((rend-Date.now())/1000));if(!left){stopBreath();$('r-word').textContent='Bravo';$('r-left').textContent='Prends un instant avant de reprendre.';return}
+  $('r-ball').classList.toggle('in',inn);$('r-word').textContent=inn?'Inspire':'Expire';$('r-left').textContent=`Encore ${Math.floor(left/60)} min ${String(left%60).padStart(2,'0')}`;inn=!inn};
+ tick();rt=setInterval(tick,5000);
+});
+addEventListener('hashchange',()=>{if(location.hash!=='#respirer'&&rt)stopBreath()});
+
+/* ---------- aide ---------- */
+$('help-btn').onclick=()=>{$('help').hidden=false;$('help-close').focus()};
+$('help-close').onclick=()=>{$('help').hidden=true};
+$('help').onclick=e=>{if(e.target.id==='help')$('help').hidden=true};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('help').hidden=true});
+
+$('hero').innerHTML=scene('aube',300);
+connect();
+}
+</script>
+</body>
+</html>
