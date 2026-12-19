@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Déclic coaching</title>
+<meta name="claude:search" content="Atelier privé pour coachs : générer avec Claude des métaphores adaptées à l'univers de chaque coaché (sport, nature, famille…), préparer ses séances, noter ce qui a fait mouche et enrichir sa base avec ses comptes-rendus, livres et documents. Fiches coachés, bibliothèque de métaphores notées, journal de séances et bilan de ce qui marche. Bandeau bleu pétrole, accents corail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a1c1f);--ink:light-dark(#10292c,#e6f0ef);--soft:light-dark(#4b6467,#9fb7b8);
+--petrol:#0e3b43;--petrol2:light-dark(#0e3b43,#0f4a54);--mist:light-dark(#e6f1ef,#11292d);--mist2:light-dark(#d3e7e3,#173a3f);
+--coral:#ff6f59;--coralink:light-dark(#c2412d,#ff8a78);--line:light-dark(#c9dcd9,#24464b);--card:light-dark(#ffffff,#0f2427);
+--ok:light-dark(#1f7a5a,#5fd3a5);--mid:light-dark(#8a6d12,#e5c25a);--ko:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.4vw,48px);font-weight:700}
+h2{font-size:clamp(22px,2.6vw,30px);font-weight:600}
+h3{font-size:19px;font-weight:600}
+p{margin:0 0 .8em}
+.pad{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--petrol);color:#fff}
+.top{display:flex;align-items:center;gap:16px;padding-top:14px;flex-wrap:wrap}
+.brand{font:700 24px Outfit,sans-serif;display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{flex:none}
+.state{font-size:13px;color:#cfe5e1}
+nav{display:flex;gap:4px;overflow-x:auto;padding-top:10px;scrollbar-width:none}
+nav a{flex:none;color:#d7ebe7;text-decoration:none;padding:12px 16px;border-radius:10px 10px 0 0;font-weight:500;min-height:44px}
+nav a:hover{color:#fff}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main section{padding-top:clamp(20px,3vw,40px);padding-bottom:56px}
+.lead{color:var(--soft);max-width:68ch}
+.grid2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+.grid2b{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid2,.grid2b{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--mist);border-radius:18px;padding:20px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+label:first-child{margin-top:0}
+.hint{font-weight:400;color:var(--soft);font-size:13px}
+input,select,textarea{width:100%;font:16px/1.4 Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{min-height:96px;resize:vertical}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+button{font:600 15px Inter,sans-serif;border-radius:10px;min-height:44px;padding:10px 16px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.main{background:var(--coral);border-color:var(--coral);color:#1a0a06}
+button.dark{background:var(--petrol2);border-color:var(--petrol2);color:#fff}
+button.ghost{background:transparent}
+button.small{min-height:36px;padding:6px 12px;font-size:14px}
+button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border-radius:999px;min-height:38px;padding:6px 14px;font-weight:500;font-size:14px;background:var(--card)}
+.chip[aria-pressed=true]{background:var(--petrol2);border-color:var(--petrol2);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.card p{margin:0}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--mist2);color:var(--ink)}
+.tag.c{background:var(--coral);color:#1a0a06}
+.q{border-left:3px solid var(--coral);padding-left:10px;font-style:italic}
+.why{font-size:14px;color:var(--soft)}
+.card .row{margin-top:auto;padding-top:6px}
+.empty{border:2px dashed var(--line);border-radius:18px;padding:28px;text-align:center;color:var(--soft)}
+.empty h3{color:var(--ink)}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left;width:100%;font-weight:400}
+.item b{display:block;font-weight:600}
+.item small{color:var(--soft);font-size:13px}
+.item[aria-current=true]{border-color:var(--coral);box-shadow:0 0 0 2px var(--coral) inset}
+.brief{background:var(--petrol2);color:#fff;border-radius:18px;padding:20px;margin-bottom:16px}
+.brief h3{color:#fff}
+.brief ul{margin:.3em 0 .8em;padding-left:1.2em}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:28px}
+.fig{border-top:3px solid var(--petrol2);padding-top:10px}
+.fig b{display:block;font:700 40px/1 Outfit,sans-serif}
+.fig span{color:var(--soft);font-size:14px}
+.fig.acc{border-color:var(--coral)}
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(90px,160px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.track{height:14px;background:var(--mist);border-radius:99px;overflow:hidden}
+.fill{height:100%;background:var(--coral);border-radius:99px}
+.res{display:flex;gap:6px;flex-wrap:wrap}
+.res button{min-height:36px;padding:6px 10px;font-size:13px}
+.res button[aria-pressed=true].m{background:var(--ok);border-color:var(--ok);color:#fff}
+.res button[aria-pressed=true].n{background:var(--mid);border-color:var(--mid);color:#fff}
+.res button[aria-pressed=true].r{background:var(--ko);border-color:var(--ko);color:#fff}
+.used{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.used .item{flex-wrap:wrap}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+.banner{background:var(--coral);color:#1a0a06;font-weight:500;padding:10px 16px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;max-width:min(92vw,560px);z-index:9;box-shadow:0 6px 24px rgb(0 0 0/.25)}
+.busy{display:flex;gap:10px;align-items:center;color:var(--soft);padding:16px 0}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--coral);animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.25;transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+details{margin-top:6px}
+summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px}
+ul.ideas{margin:.4em 0;padding-left:1.2em;font-size:15px}
+hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+.split{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="pad">
+ <div class="wrap">
+  <div class="top">
+   <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#ff6f59"/><path d="M16.5 5 9 17h5.5L13 25l8-12.5h-5.6z" fill="#0e3b43"/></svg>Déclic</div>
+   <div class="state" id="state">Connexion à ton espace…</div>
+  </div>
+  <nav id="nav" aria-label="Sections">
+   <a href="#atelier">Atelier</a>
+   <a href="#coaches">Coachés</a>
+   <a href="#seances">Séances</a>
+   <a href="#bibliotheque">Bibliothèque</a>
+   <a href="#base">Ma base</a>
+   <a href="#bilan">Bilan</a>
+  </nav>
+ </div>
+</header>
+<div class="banner pad" id="banner" hidden></div>
+<main class="pad">
+<div class="wrap">
+
+<!-- ATELIER -->
+<section id="v-atelier">
+ <div class="grid2">
+  <div>
+   <h1>Trouve l'image qui fait déclic.</h1>
+   <p class="lead">Décris le blocage, choisis l'univers qui parle à ton coaché. Les propositions s'appuient sur sa fiche, ta base et ce qui a déjà marché.</p>
+   <form class="panel" id="a-form">
+    <label for="a-coachee">Pour qui ?</label>
+    <select id="a-coachee"></select>
+    <label for="a-theme">Sur quoi bloque-t-il ou elle ? <span class="hint">(la situation, en quelques mots)</span></label>
+    <textarea id="a-theme" placeholder="Ex. : n'arrive pas à déléguer, reprend tout derrière son équipe"></textarea>
+    <div class="chips" id="a-themes" style="margin-top:8px"></div>
+    <label>Dans quels univers ? <span class="hint">(ceux du coaché sont cochés d'office)</span></label>
+    <div class="chips" id="a-univ"></div>
+    <label for="a-ton">Ton</label>
+    <select id="a-ton">
+     <option>Concret et terre à terre</option>
+     <option>Inspirant</option>
+     <option>Avec une touche d'humour</option>
+     <option>Poétique</option>
+    </select>
+    <div class="row" style="margin-top:18px">
+     <button class="main" id="a-go" type="submit">Proposer des métaphores</button>
+     <button class="dark" id="a-prep" type="button">Préparer la séance</button>
+    </div>
+   </form>
+  </div>
+  <div id="a-out" aria-live="polite">
+   <div class="empty">
+    <h3>Tes propositions apparaîtront ici</h3>
+    <p>Choisis un coaché et décris sa situation, puis demande des métaphores. Ou « Préparer la séance » : synthèse de ses dernières séances, angle du jour, questions et images.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- COACHES -->
+<section id="v-coaches" hidden>
+ <div class="split"><div><h2>Mes coachés</h2><p class="lead">Plus la fiche est riche (passions, sport, vie perso partagée), plus les images seront justes. Un prénom ou des initiales suffisent.</p></div>
+ <div class="row"><button class="main" id="c-new" type="button">Nouveau coaché</button><button class="ghost" id="c-demo" type="button">Ajouter un exemple</button></div></div>
+ <div class="grid2b">
+  <div class="list" id="c-list"></div>
+  <div>
+   <form class="panel" id="c-form" hidden>
+    <h3 id="c-title">Nouveau coaché</h3>
+    <label for="c-nom">Prénom ou initiales</label>
+    <input id="c-nom" required autocomplete="off">
+    <label for="c-contexte">Métier et contexte</label>
+    <textarea id="c-contexte" placeholder="Ex. : manager de 8 personnes dans une PME industrielle, promu il y a 6 mois"></textarea>
+    <label for="c-objectifs">Objectifs du coaching</label>
+    <textarea id="c-objectifs"></textarea>
+    <label>Univers qui lui parlent</label>
+    <div class="chips" id="c-univ"></div>
+    <label for="c-passions">Passions, sports, vie perso <span class="hint">(ce qu'il ou elle a choisi de partager)</span></label>
+    <textarea id="c-passions" placeholder="Ex. : trail le week-end, deux enfants, cuisine le dimanche"></textarea>
+    <label for="c-notes">Mes notes</label>
+    <textarea id="c-notes"></textarea>
+    <div class="row" style="margin-top:18px">
+     <button class="main" type="submit">Enregistrer</button>
+     <button class="ghost" type="button" id="c-cancel">Fermer</button>
+     <button class="ghost" type="button" id="c-del" style="margin-left:auto">Supprimer</button>
+    </div>
+   </form>
+   <div id="c-detail"></div>
+   <div class="empty" id="c-empty"><h3>Choisis un coaché</h3><p>Ou crée sa fiche pour commencer.</p></div>
+  </div>
+ </div>
+</section>
+
+<!-- SEANCES -->
+<section id="v-seances" hidden>
+ <h2>Noter une séance</h2>
+ <p class="lead">Une minute après chaque séance : ce qui s'est dit, les images utilisées et comment elles ont été reçues. C'est ce qui affine tes propositions.</p>
+ <div class="grid2">
+  <form class="panel" id="s-form">
+   <label for="s-coachee">Coaché</label>
+   <select id="s-coachee" required></select>
+   <label for="s-date">Date</label>
+   <input id="s-date" type="date" required>
+   <label for="s-sujet">Sujet principal</label>
+   <input id="s-sujet" autocomplete="off">
+   <label for="s-notes">Compte-rendu <span class="hint">(tu peux coller une transcription)</span></label>
+   <textarea id="s-notes" style="min-height:140px"></textarea>
+   <label for="s-meta">Métaphores utilisées</label>
+   <div class="row"><select id="s-meta" style="flex:1"></select><button type="button" id="s-add" class="small">Ajouter</button></div>
+   <div class="used" id="s-used"></div>
+   <label for="s-next">Défi ou prochaine étape</label>
+   <input id="s-next" autocomplete="off">
+   <div class="row" style="margin-top:18px">
+    <button class="main" type="submit">Enregistrer la séance</button>
+    <button class="ghost" type="button" id="s-reset">Effacer</button>
+   </div>
+  </form>
+  <div><h3>Dernières séances</h3><div class="list" id="s-list"></div></div>
+ </div>
+</section>
+
+<!-- BIBLIOTHEQUE -->
+<section id="v-bibliotheque" hidden>
+ <div class="split"><div><h2>Ma bibliothèque de métaphores</h2><p class="lead">Toutes les images gardées, importées ou écrites par toi, avec leur bilan d'utilisation.</p></div>
+ <button class="main" id="b-new" type="button">Écrire une métaphore</button></div>
+ <form class="panel" id="b-form" hidden style="margin-bottom:20px">
+  <div class="grid2" style="gap:12px">
+   <div><label for="b-titre">Titre</label><input id="b-titre" required autocomplete="off"></div>
+   <div class="row" style="align-items:end"><div style="flex:1"><label for="b-univ2">Univers</label><select id="b-univ2"></select></div><div style="flex:1"><label for="b-theme">Thème</label><input id="b-theme" autocomplete="off" placeholder="Ex. : Déléguer"></div></div>
+  </div>
+  <label for="b-texte">L'image</label><textarea id="b-texte" required></textarea>
+  <label for="b-question">Question à poser ensuite</label><input id="b-question" autocomplete="off">
+  <div class="row" style="margin-top:16px"><button class="main" type="submit">Ajouter</button><button class="ghost" type="button" id="b-cancel">Annuler</button></div>
+ </form>
+ <div class="row" style="margin-bottom:16px">
+  <input id="b-q" type="search" placeholder="Rechercher" style="flex:2;min-width:180px">
+  <select id="b-univ" style="flex:1;min-width:140px"></select>
+  <select id="b-sort" style="flex:1;min-width:140px"><option value="score">Les plus efficaces</option><option value="recent">Les plus récentes</option><option value="test">À tester</option></select>
+ </div>
+ <div class="cards" id="b-list"></div>
+</section>
+
+<!-- BASE -->
+<section id="v-base" hidden>
+ <h2>Ma base de connaissances</h2>
+ <p class="lead">Comptes-rendus, fiches de lecture, documents de formation : Claude en tire les idées clés, les citations et les métaphores, qui rejoignent ta bibliothèque « à tester ». Les propositions de l'atelier s'en servent ensuite.</p>
+ <div class="grid2">
+  <div>
+   <form class="panel" id="k-form">
+    <label for="k-file">Fichier <span class="hint">(.txt, .md, .pdf, .docx)</span></label>
+    <input id="k-file" type="file" accept=".txt,.md,.pdf,.docx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <label for="k-text">Ou colle le texte</label>
+    <textarea id="k-text" style="min-height:140px" placeholder="Compte-rendu de réunion, extrait de livre, notes…"></textarea>
+    <div class="row">
+     <div style="flex:2;min-width:180px"><label for="k-titre">Titre</label><input id="k-titre" autocomplete="off"></div>
+     <div style="flex:1;min-width:150px"><label for="k-type">Type</label><select id="k-type"><option>Compte-rendu</option><option>Livre ou fiche de lecture</option><option>Document de formation</option><option>Notes personnelles</option></select></div>
+    </div>
+    <div class="row" style="margin-top:18px"><button class="main" id="k-go" type="submit">Analyser et ajouter</button></div>
+    <div id="k-busy"></div>
+    <p class="note">Pour les livres, préfère tes fiches de lecture et extraits annotés : ils restent pour ton usage personnel.</p>
+   </form>
+   <form class="panel" id="p-form" style="margin-top:20px">
+    <h3>Ma façon de coacher</h3>
+    <label for="p-style">Mon approche, mes références, ce que j'évite <span class="hint">(utilisé dans chaque proposition)</span></label>
+    <textarea id="p-style" placeholder="Ex. : coaching orienté solutions, inspiré de l'approche systémique ; j'évite les images guerrières"></textarea>
+    <div class="row" style="margin-top:14px"><button class="dark" type="submit">Enregistrer</button></div>
+   </form>
+  </div>
+  <div>
+   <h3>Sources ajoutées</h3>
+   <div class="list" id="k-list"></div>
+   <hr>
+   <h3>Mes données</h3>
+   <p class="note" style="margin-top:0">Tes fiches, séances et sources sont rangées dans un espace privé à ton compte : même les personnes avec qui tu partagerais cette page ne les voient pas. Évite les noms complets et les données de santé.</p>
+   <div class="row"><button type="button" id="x-copy">Copier toutes mes données</button></div>
+  </div>
+ </div>
+</section>
+
+<!-- BILAN -->
+<section id="v-bilan" hidden>
+ <h2 id="r-title">Ce qui fait mouche</h2>
+ <div class="figs" id="r-figs"></div>
+ <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+  <div><h3>Par univers</h3><p class="note" style="margin-top:0">Part des utilisations notées « a fait mouche »</p><div class="bars" id="r-univ"></div></div>
+  <div><h3>Par thème</h3><p class="note" style="margin-top:0">Même calcul, par sujet de coaching</p><div class="bars" id="r-theme"></div></div>
+ </div>
+ <hr>
+ <h3>Les images les plus efficaces</h3>
+ <div class="cards" id="r-top"></div>
+</section>
+
+</div>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=s=>document.getElementById(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})};
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+const UNIVERS=['Sport','Nature','Montagne','Mer et voile','Famille','Cuisine','Voyage','Musique','Jardinage','Bricolage','Jeux et stratégie','Cinéma et théâtre'];
+const THEMES=['Déléguer','Confiance en soi','Gestion du stress','Prendre une décision','Accepter le changement','Prise de parole','Gérer un conflit','Prioriser','Leadership','Équilibre pro et perso','Motivation','Lâcher prise'];
+const RES={mouche:'A fait mouche',neutre:'Neutre',rate:"N'a pas pris"};
+
+const S={coachees:[],metaphors:[],sessions:[],sources:[],settings:[]};
+let db=null,base='',mode='loading',sampleNS;
+let curCoachee=null,results=null,used=[];
+
+/* ---------- stockage ---------- */
+const clean=o=>JSON.parse(JSON.stringify(o));
+function upsert(col,o){const a=S[col],i=a.findIndex(x=>x.id===o.id);if(i<0)a.push(o);else a[i]=o}
+async function save(col,o){
+ o.updatedAt=Date.now();if(!o.createdAt)o.createdAt=o.updatedAt;
+ upsert(col,o);renderData();
+ if(db){try{await db.doc(base+'/'+col+'/'+o.id).set(clean(o))}catch(e){toast("La sauvegarde a échoué : "+(e.message||e.code||'erreur'))}}
+}
+async function del(col,id){
+ S[col]=S[col].filter(x=>x.id!==id);renderData();
+ if(db){try{await db.doc(base+'/'+col+'/'+id).delete()}catch(e){toast("La suppression a échoué : "+(e.message||'erreur'))}}
+}
+function setState(t){$('state').textContent=t}
+function banner(t){const b=$('banner');b.textContent=t;b.hidden=!t}
+let tt;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,4200)}
+
+async function connect(){
+ const timer=setTimeout(()=>{if(mode==='loading'){mode='memory';setState('Hors connexion');banner("Ton espace ne répond pas : ce que tu saisis maintenant ne sera pas gardé. Recharge la page dans un moment.")}},12000);
+ try{
+  if(!window.claude?.use)throw 0;
+  const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!d||!u)throw 0;
+  const id=await u.id();if(!id)throw 0;
+  db=d;base='data/users/'+id+'/lists';
+  let n=0;const got={};
+  for(const col of Object.keys(S)){
+   db.collection(base+'/'+col).onSnapshot(snap=>{
+    S[col]=snap.docs.map(x=>({...x.data(),id:x.data().id||x.id}));
+    if(!got[col]){got[col]=1;n++}
+    if(n===Object.keys(S).length&&mode==='loading'){clearTimeout(timer);mode='db';setState('Espace privé · enregistré');banner('')}
+    renderData();
+   },err=>{toast('Lecture impossible : '+(err?.message||'erreur'))});
+  }
+ }catch(e){clearTimeout(timer);mode='memory';setState('Mode essai');banner("Connecte-toi à Claude pour garder tes données. En attendant, tu peux essayer : rien ne sera enregistré.")}
+}
+
+/* ---------- Claude ---------- */
+async function ask(prompt){
+ if(sampleNS===undefined)sampleNS=window.claude?.use?await claude.use('sample'):null;
+ if(!sampleNS)throw{message:"Claude n'est pas disponible sur cette vue de la page."};
+ return sampleNS.json(prompt,{modelTier:'default'});
+}
+function aiError(e){
+ if(e?.code==='rate_limited')return'Trop de demandes d\'un coup : attends une minute puis réessaie.';
+ if(e?.code==='not_granted')return'Autorise Claude à répondre pour utiliser cette fonction.';
+ return'Claude n\'a pas pu répondre : '+(e?.message||'erreur inconnue');
+}
+const profil=()=>S.settings.find(x=>x.id==='profil')||{id:'profil',style:''};
+const cById=id=>S.coachees.find(c=>c.id===id);
+const mById=id=>S.metaphors.find(m=>m.id===id);
+function stats(m){const u=m.uses||[];const mo=u.filter(x=>x.r==='mouche').length;return{n:u.length,mo,ra:u.filter(x=>x.r==='rate').length,rate:u.length?mo/u.length:null}}
+function words(t){return norm(t).split(/[^a-z0-9]+/).filter(w=>w.length>3)}
+function relevantSources(text,k=4){
+ const ws=new Set(words(text));if(!ws.size)return S.sources.slice(-2);
+ return S.sources.map(s=>{const b=words([s.titre,s.resume,(s.idees||[]).join(' '),s.extrait?.slice(0,4000)].join(' '));let sc=0;for(const w of b)if(ws.has(w))sc++;return[sc,s]}).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,k).map(x=>x[1]);
+}
+function context(c,theme){
+ const p=profil();const out=[];
+ if(p.style)out.push('MON APPROCHE DE COACH : '+p.style);
+ if(c){
+  out.push(`COACHÉ : ${c.nom}\nContexte : ${c.contexte||'-'}\nObjectifs : ${c.objectifs||'-'}\nUnivers qui lui parlent : ${(c.univers||[]).join(', ')||'-'}\nPassions et vie perso : ${c.passions||'-'}\nNotes du coach : ${c.notes||'-'}`);
+  const ss=S.sessions.filter(s=>s.coacheeId===c.id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,4);
+  if(ss.length)out.push('DERNIÈRES SÉANCES :\n'+ss.map(s=>`- ${s.date} · ${s.sujet||''}\n  ${String(s.notes||'').slice(0,900)}\n  Images utilisées : ${(s.metaphores||[]).map(u=>{const m=mById(u.mid);return m?`« ${m.titre} » (${RES[u.r]||u.r})`:''}).filter(Boolean).join(', ')||'aucune'}\n  Défi : ${s.next||'-'}`).join('\n'));
+ }
+ const scored=S.metaphors.map(m=>[m,stats(m)]).filter(([,s])=>s.n);
+ const good=scored.filter(([,s])=>s.mo>0).sort((a,b)=>b[1].mo-a[1].mo).slice(0,8);
+ const bad=scored.filter(([,s])=>s.ra>s.mo).slice(0,6);
+ const mine=c?S.metaphors.filter(m=>(m.uses||[]).some(u=>u.coacheeId===c.id)):[];
+ if(good.length)out.push('IMAGES QUI ONT FAIT MOUCHE (à réutiliser comme inspiration, sans copier) :\n'+good.map(([m,s])=>`- « ${m.titre} » [${m.univers}, ${m.theme||''}] ${s.mo}/${s.n} : ${String(m.texte).slice(0,220)}`).join('\n'));
+ if(bad.length)out.push("IMAGES QUI N'ONT PAS PRIS (éviter ce registre) :\n"+bad.map(([m])=>`- « ${m.titre} » [${m.univers}]`).join('\n'));
+ if(mine.length)out.push('DÉJÀ UTILISÉES AVEC CE COACHÉ (ne pas reproposer) : '+mine.map(m=>'« '+m.titre+' »').join(', '));
+ const src=relevantSources([theme,c?.contexte,c?.objectifs].join(' '));
+ if(src.length)out.push('MA BASE DE CONNAISSANCES (cite la source quand tu t\'en inspires) :\n'+src.map(s=>`### ${s.titre} (${s.type})\n${s.resume||''}\nIdées : ${(s.idees||[]).slice(0,8).join(' | ')}\nCitations : ${(s.citations||[]).slice(0,3).join(' | ')}`).join('\n'));
+ return out.join('\n\n');
+}
+const META_FMT='{"titre":"court et parlant","univers":"un des univers demandés","theme":"le sujet de coaching","image":"la métaphore racontée en 2 à 4 phrases, au tutoiement, comme le coach la dirait","question":"une question ouverte à poser juste après","pourquoi":"en une phrase, pourquoi elle colle à ce coaché","source":"titre de la source de ma base si tu t\'en es inspiré, sinon vide"}';
+
+/* ---------- rendu commun ---------- */
+function chips(el,list,sel,onToggle){
+ el.innerHTML=list.map(u=>`<button type="button" class="chip" aria-pressed="${sel.includes(u)}" data-v="${esc(u)}">${esc(u)}</button>`).join('');
+ el.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);onToggle?.(b.dataset.v,on)};
+}
+const pressed=el=>[...el.querySelectorAll('.chip[aria-pressed=true]')].map(b=>b.dataset.v);
+function fillSelect(el,opts,first){
+ const v=el.value;el.innerHTML=(first?`<option value="">${esc(first)}</option>`:'')+opts.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join('');
+ if([...el.options].some(o=>o.value===v))el.value=v;
+}
+function metaCard(m,i,actions){
+ const s=m.uses?stats(m):null;
+ return `<article class="card">
+  <div class="row" style="padding:0;margin:0;gap:6px"><span class="tag">${esc(m.univers)}</span>${m.theme?`<span class="tag">${esc(m.theme)}</span>`:''}${s&&s.n?`<span class="tag c">${s.mo} déclic${s.mo>1?'s':''} sur ${s.n}</span>`:''}</div>
+  <h3 style="margin:4px 0 0">${esc(m.titre)}</h3>
+  <p>${esc(m.image||m.texte)}</p>
+  ${m.question?`<p class="q">${esc(m.question)}</p>`:''}
+  ${m.pourquoi?`<p class="why">${esc(m.pourquoi)}</p>`:''}
+  ${m.source?`<p class="why">Source : ${esc(m.source)}</p>`:''}
+  <div class="row">${actions(m,i)}</div></article>`;
+}
+function copyText(t){navigator.clipboard?.writeText(t).then(()=>toast('Copié'),()=>toast('Copie refusée par le navigateur'))}
+const metaText=m=>`${m.titre}\n\n${m.image||m.texte}${m.question?'\n\n'+m.question:''}`;
+
+/* ---------- ATELIER ---------- */
+chips($('a-themes'),THEMES,[],(v,on)=>{const t=$('a-theme');if(on&&!t.value.includes(v))t.value=(t.value?t.value.trim()+' · ':'')+v;$('a-themes').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed','false'))});
+chips($('a-univ'),UNIVERS,[]);
+$('a-coachee').onchange=()=>{const c=cById($('a-coachee').value);if(c)chips($('a-univ'),UNIVERS,c.univers||[])};
+function busy(el,t){el.innerHTML=`<div class="busy"><span class="dot"></span>${esc(t)}</div>`}
+function drawResults(){
+ const out=$('a-out');if(!results)return;
+ let h='';
+ if(results.prep){const p=results.prep;h+=`<div class="brief"><h3>Séance avec ${esc(results.nom)}</h3>
+  ${p.synthese?`<p>${esc(p.synthese)}</p>`:''}
+  ${p.points_ouverts?.length?`<b>Points ouverts</b><ul>${p.points_ouverts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+  ${p.angle?`<b>Angle du jour</b><p>${esc(p.angle)}</p>`:''}
+  ${p.questions?.length?`<b>Questions</b><ul>${p.questions.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+  <div class="row"><button type="button" class="small" id="a-copyprep">Copier la préparation</button></div></div>`}
+ h+=`<div class="cards">${results.items.map((m,i)=>metaCard(m,i,(m,i)=>m.saved?`<span class="tag">Gardée</span><button type="button" class="small ghost" data-copy="${i}">Copier</button>`:`<button type="button" class="small main" data-keep="${i}">Garder</button><button type="button" class="small ghost" data-copy="${i}">Copier</button><button type="button" class="small ghost" data-drop="${i}">Écarter</button>`)).join('')}</div>
+ <div class="row" style="margin-top:16px"><button type="button" id="a-more">D'autres idées</button></div>`;
+ out.innerHTML=h;
+}
+$('a-out').onclick=e=>{
+ const b=e.target.closest('button');if(!b||!results)return;
+ if(b.id==='a-more')return generate(false);
+ if(b.id==='a-copyprep'){const p=results.prep;return copyText([p.synthese,'Points ouverts :\n- '+(p.points_ouverts||[]).join('\n- '),'Angle : '+p.angle,'Questions :\n- '+(p.questions||[]).join('\n- ')].join('\n\n'))}
+ const i=+(b.dataset.keep??b.dataset.copy??b.dataset.drop);const m=results.items[i];if(!m)return;
+ if(b.dataset.copy!==undefined)return copyText(metaText(m));
+ if(b.dataset.drop!==undefined){results.items.splice(i,1);return drawResults()}
+ if(b.dataset.keep!==undefined){save('metaphors',{id:uid(),titre:m.titre,univers:m.univers,theme:m.theme||results.theme,texte:m.image,question:m.question,source:m.source||'Atelier',pourquoi:m.pourquoi,coacheeId:results.cid||'',uses:[],statut:'a_tester'});m.saved=1;drawResults();toast('Ajoutée à ta bibliothèque')}
+};
+async function generate(prep){
+ const c=cById($('a-coachee').value),theme=$('a-theme').value.trim(),univ=pressed($('a-univ')),ton=$('a-ton').value;
+ if(!c&&!theme){toast('Choisis un coaché ou décris la situation');return}
+ if(prep&&!c){toast('Choisis un coaché pour préparer sa séance');return}
+ const btns=[$('a-go'),$('a-prep')];btns.forEach(b=>b.disabled=true);
+ const keep=results?.items.filter(m=>m.saved)||[];
+ busy($('a-out'),prep?'Claude prépare ta séance…':'Claude cherche des images…');
+ const u=univ.length?univ.join(', '):'au choix, variés et concrets';
+ const ctx=context(c,theme);
+ const deja=results&&!prep?'\nÉvite ces idées déjà proposées : '+results.items.map(m=>m.titre).join(', '):'';
+ let p=`Tu es l'assistant d'un coach professionnel francophone. Tu l'aides à trouver des métaphores et des images qui parlent à son coaché, tirées de sa vie perso, de ses passions et de son sport, pour éclairer une situation de travail. Les images doivent être concrètes, justes, respectueuses, jamais moralisatrices, et ouvrir la réflexion plutôt que donner la réponse.\n\n${ctx||'(pas encore de contexte enregistré)'}\n\nSITUATION À TRAVAILLER : ${theme||'à déduire des objectifs et des dernières séances'}\nUNIVERS DEMANDÉS : ${u}\nTON : ${ton}${deja}\n\n`;
+ p+=prep?`Prépare la prochaine séance. Réponds uniquement en JSON : {"synthese":"où en est le coaché, en 2 ou 3 phrases","points_ouverts":["..."],"angle":"l'angle conseillé pour la séance","questions":["3 questions ouvertes puissantes"],"metaphores":[3 objets ${META_FMT}]}`
+ :`Propose 4 métaphores différentes. Réponds uniquement en JSON : {"metaphores":[4 objets ${META_FMT}]}`;
+ try{
+  const r=await ask(p);const items=(r?.metaphores||[]).filter(m=>m&&m.titre);
+  if(!items.length)throw{message:'réponse vide'};
+  results={items:prep?items:keep.concat(items),prep:prep?r:null,nom:c?.nom,cid:c?.id,theme};
+  drawResults();
+ }catch(e){$('a-out').innerHTML=`<div class="empty"><h3>Pas de proposition cette fois</h3><p>${esc(aiError(e))}</p></div>`}
+ btns.forEach(b=>b.disabled=false);
+}
+$('a-form').onsubmit=e=>{e.preventDefault();generate(false)};
+$('a-prep').onclick=()=>generate(true);
+
+/* ---------- COACHÉS ---------- */
+let editId=null;
+function openForm(c){
+ editId=c?.id||null;$('c-form').hidden=false;$('c-empty').hidden=true;$('c-detail').innerHTML='';
+ $('c-title').textContent=c?'Fiche de '+c.nom:'Nouveau coaché';
+ for(const k of['nom','contexte','objectifs','passions','notes'])$('c-'+k).value=c?.[k]||'';
+ chips($('c-univ'),UNIVERS,c?.univers||[]);$('c-del').hidden=!c;$('c-del').textContent='Supprimer';
+ $('c-nom').focus();
+}
+$('c-new').onclick=()=>{curCoachee=null;openForm(null);drawCoachees()};
+$('c-cancel').onclick=()=>{$('c-form').hidden=true;drawDetail()};
+$('c-form').onsubmit=e=>{e.preventDefault();
+ const o={...(cById(editId)||{id:uid()})};for(const k of['nom','contexte','objectifs','passions','notes'])o[k]=$('c-'+k).value.trim();o.univers=pressed($('c-univ'));
+ save('coachees',o);curCoachee=o.id;$('c-form').hidden=true;drawCoachees();drawDetail();toast('Fiche enregistrée')};
+$('c-del').onclick=()=>{const b=$('c-del');if(b.textContent!=='Confirmer la suppression'){b.textContent='Confirmer la suppression';return}
+ const id=editId;S.sessions.filter(s=>s.coacheeId===id).forEach(s=>del('sessions',s.id));del('coachees',id);curCoachee=null;$('c-form').hidden=true;drawDetail();toast('Coaché et ses séances supprimés')};
+$('c-demo').onclick=()=>{const o={id:uid(),nom:'Paul (exemple)',contexte:"Manager d'une équipe de 8 techniciens dans une PME, promu il y a 6 mois. Ancien meilleur technicien de l'équipe.",objectifs:"Apprendre à déléguer et à faire confiance ; retrouver du temps pour le pilotage.",univers:['Sport','Montagne','Famille'],passions:"Trail le week-end (prépare un 80 km), deux enfants de 6 et 9 ans, bricole sa maison.",notes:"Fiche d'exemple : modifie-la ou supprime-la."};save('coachees',o);curCoachee=o.id;$('c-form').hidden=true;drawCoachees();drawDetail()};
+$('c-list').onclick=e=>{const b=e.target.closest('[data-id]');if(!b)return;curCoachee=b.dataset.id;$('c-form').hidden=true;drawCoachees();drawDetail()};
+function drawCoachees(){
+ const l=$('c-list');
+ if(!S.coachees.length){l.innerHTML=`<div class="empty"><h3>Aucun coaché</h3><p>Crée ta première fiche, ou ajoute l'exemple pour voir comment ça marche.</p></div>`;return}
+ l.innerHTML=[...S.coachees].sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>{const n=S.sessions.filter(s=>s.coacheeId===c.id).length;return`<button type="button" class="item" data-id="${esc(c.id)}" aria-current="${c.id===curCoachee}"><span><b>${esc(c.nom)}</b><small>${esc((c.univers||[]).join(' · ')||'Univers à compléter')}</small></span><small>${n} séance${n>1?'s':''}</small></button>`}).join('');
+}
+function drawDetail(){
+ const c=cById(curCoachee),d=$('c-detail');
+ if(!$('c-form').hidden)return;
+ $('c-empty').hidden=!!c;if(!c){d.innerHTML='';return}
+ const ss=S.sessions.filter(s=>s.coacheeId===c.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const hits=S.metaphors.filter(m=>(m.uses||[]).some(u=>u.coacheeId===c.id&&u.r==='mouche'));
+ d.innerHTML=`<div class="panel">
+  <div class="split" style="margin:0"><h2 style="margin:0">${esc(c.nom)}</h2><div class="row"><button type="button" class="main small" id="d-prep">Préparer la séance</button><button type="button" class="small" id="d-log">Noter une séance</button><button type="button" class="small ghost" id="d-edit">Modifier</button></div></div>
+  <div class="chips" style="margin:10px 0">${(c.univers||[]).map(u=>`<span class="tag">${esc(u)}</span>`).join('')}</div>
+  ${c.contexte?`<p><b>Contexte.</b> ${esc(c.contexte)}</p>`:''}
+  ${c.objectifs?`<p><b>Objectifs.</b> ${esc(c.objectifs)}</p>`:''}
+  ${c.passions?`<p><b>Passions et vie perso.</b> ${esc(c.passions)}</p>`:''}
+  ${c.notes?`<p><b>Notes.</b> ${esc(c.notes)}</p>`:''}
+ </div>
+ <h3 style="margin-top:22px">Images qui ont fait mouche avec ${esc(c.nom)}</h3>
+ ${hits.length?`<ul class="ideas">${hits.map(m=>`<li>${esc(m.titre)} <span class="hint">· ${esc(m.univers)}</span></li>`).join('')}</ul>`:'<p class="note">Rien de noté pour l\'instant.</p>'}
+ <h3 style="margin-top:22px">Séances</h3>
+ ${ss.length?`<div class="list">${ss.map(s=>`<div class="item"><span><b>${esc(fdate(s.date))} · ${esc(s.sujet||'Séance')}</b><small>${esc(String(s.notes||'').slice(0,160))}</small></span></div>`).join('')}</div>`:'<p class="note">Aucune séance notée.</p>'}`;
+ $('d-edit').onclick=()=>openForm(c);
+ $('d-prep').onclick=()=>{location.hash='atelier';$('a-coachee').value=c.id;$('a-coachee').onchange();generate(true)};
+ $('d-log').onclick=()=>{location.hash='seances';$('s-coachee').value=c.id};
+}
+
+/* ---------- SÉANCES ---------- */
+$('s-date').value=today();
+function drawUsed(){
+ $('s-used').innerHTML=used.map((u,i)=>{const m=mById(u.mid);return`<div class="item"><span><b>${esc(m?.titre||'Métaphore supprimée')}</b></span><span class="res">${Object.entries(RES).map(([k,t])=>`<button type="button" class="${k[0]} ${k==='mouche'?'m':k==='neutre'?'n':'r'}" aria-pressed="${u.r===k}" data-i="${i}" data-r="${k}">${t}</button>`).join('')}<button type="button" data-i="${i}" data-x="1" aria-label="Retirer">Retirer</button></span></div>`}).join('');
+}
+$('s-used').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(b.dataset.x)used.splice(i,1);else used[i].r=b.dataset.r;drawUsed()};
+$('s-add').onclick=()=>{const id=$('s-meta').value;if(!id)return;if(!used.some(u=>u.mid===id))used.push({mid:id,r:'mouche'});drawUsed()};
+function resetSession(){$('s-form').reset();$('s-date').value=today();used=[];drawUsed()}
+$('s-reset').onclick=resetSession;
+$('s-form').onsubmit=e=>{e.preventDefault();
+ const cid=$('s-coachee').value;if(!cid){toast('Choisis le coaché');return}
+ const s={id:uid(),coacheeId:cid,date:$('s-date').value||today(),sujet:$('s-sujet').value.trim(),notes:$('s-notes').value.trim(),next:$('s-next').value.trim(),metaphores:used.map(u=>({...u}))};
+ save('sessions',s);
+ for(const u of used){const m=mById(u.mid);if(!m)continue;const o={...m,uses:[...(m.uses||[]),{date:s.date,coacheeId:cid,sessionId:s.id,r:u.r}],statut:'gardee'};save('metaphors',o)}
+ resetSession();toast('Séance enregistrée');
+};
+$('s-list').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.textContent!=='Confirmer'){b.textContent='Confirmer';return}
+ const id=b.dataset.del;for(const m of S.metaphors)if((m.uses||[]).some(u=>u.sessionId===id))save('metaphors',{...m,uses:m.uses.filter(u=>u.sessionId!==id)});del('sessions',id)};
+function drawSessions(){
+ fillSelect($('s-coachee'),[...S.coachees].sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>[c.id,c.nom]),'Choisir…');
+ fillSelect($('s-meta'),[...S.metaphors].sort((a,b)=>a.titre.localeCompare(b.titre)).map(m=>[m.id,m.titre+' · '+m.univers]),S.metaphors.length?'Choisir dans ma bibliothèque…':'Bibliothèque vide pour l\'instant');
+ const ss=[...S.sessions].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,30);
+ $('s-list').innerHTML=ss.length?ss.map(s=>{const c=cById(s.coacheeId);const mo=(s.metaphores||[]).filter(u=>u.r==='mouche').length;return`<div class="item"><span><b>${esc(c?.nom||'?')} · ${esc(fdate(s.date))}</b><small>${esc(s.sujet||'Séance')}${s.metaphores?.length?` · ${s.metaphores.length} image${s.metaphores.length>1?'s':''}, ${mo} déclic${mo>1?'s':''}`:''}</small></span><button type="button" class="small ghost" data-del="${esc(s.id)}">Supprimer</button></div>`}).join(''):`<div class="empty"><h3>Aucune séance</h3><p>Ta première séance notée apparaîtra ici.</p></div>`;
+}
+
+/* ---------- BIBLIOTHÈQUE ---------- */
+fillSelect($('b-univ'),UNIVERS.map(u=>[u,u]),'Tous les univers');
+fillSelect($('b-univ2'),UNIVERS.map(u=>[u,u]));
+$('b-new').onclick=()=>{$('b-form').hidden=false;$('b-titre').focus()};
+$('b-cancel').onclick=()=>{$('b-form').reset();$('b-form').hidden=true};
+$('b-form').onsubmit=e=>{e.preventDefault();save('metaphors',{id:uid(),titre:$('b-titre').value.trim(),univers:$('b-univ2').value,theme:$('b-theme').value.trim(),texte:$('b-texte').value.trim(),question:$('b-question').value.trim(),source:'Écrite par moi',uses:[],statut:'a_tester'});$('b-form').reset();$('b-form').hidden=true;toast('Métaphore ajoutée')};
+for(const id of['b-q','b-univ','b-sort'])$(id).addEventListener('input',drawLibrary);
+function libRows(){
+ const q=norm($('b-q').value),u=$('b-univ').value,so=$('b-sort').value;
+ let a=S.metaphors.filter(m=>(!u||m.univers===u)&&(!q||norm([m.titre,m.texte,m.theme,m.question,m.source].join(' ')).includes(q)));
+ if(so==='test')a=a.filter(m=>!stats(m).n);
+ a.sort(so==='score'?(x,y)=>{const a=stats(x),b=stats(y);return(b.mo-a.mo)||((b.rate??-1)-(a.rate??-1))||(y.createdAt-x.createdAt)}:(x,y)=>(y.createdAt||0)-(x.createdAt||0));
+ return a;
+}
+function drawLibrary(){
+ const a=libRows(),l=$('b-list');
+ if(!S.metaphors.length){l.innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>Ta bibliothèque est vide</h3><p>Garde les métaphores de l'atelier, importe un document dans « Ma base », ou écris les tiennes.</p></div>`;return}
+ l.innerHTML=a.length?a.map((m,i)=>metaCard(m,i,m=>`<button type="button" class="small ghost" data-copy="${esc(m.id)}">Copier</button><button type="button" class="small ghost" data-del="${esc(m.id)}">Supprimer</button>`)).join(''):`<p class="note">Aucune métaphore ne correspond.</p>`;
+}
+$('b-list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.copy){const m=mById(b.dataset.copy);if(m)copyText(metaText(m))}
+ if(b.dataset.del){if(b.textContent!=='Confirmer'){b.textContent='Confirmer';return}del('metaphors',b.dataset.del)}};
+addEventListener('claude:export',e=>e.detail.setRows('#b-list',libRows().map(m=>{const s=stats(m);return{'Titre':m.titre,'Univers':m.univers,'Thème':m.theme||'','Image':m.texte,'Question':m.question||'','Source':m.source||'','Utilisations':String(s.n),'Déclics':String(s.mo)}})));
+
+/* ---------- BASE ---------- */
+const libs={};
+function loadLib(src){return libs[src]||(libs[src]=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko({message:'bibliothèque de lecture indisponible'});document.head.appendChild(s)}))}
+async function readFile(f){
+ const n=f.name.toLowerCase();
+ if(n.endsWith('.pdf')){
+  await loadLib('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc=await L.getDocument({data:await f.arrayBuffer()}).promise;let t='';
+  for(let i=1;i<=doc.numPages;i++){busy($('k-busy'),`Lecture du PDF : page ${i} sur ${doc.numPages}`);const c=await(await doc.getPage(i)).getTextContent();t+=c.items.map(x=>x.str).join(' ')+'\n'}
+  return t;
+ }
+ if(n.endsWith('.docx')){await loadLib('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js');return(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+ return f.text();
+}
+$('k-file').onchange=()=>{const f=$('k-file').files[0];if(f&&!$('k-titre').value)$('k-titre').value=f.name.replace(/\.[a-z0-9]+$/i,'')};
+$('k-form').onsubmit=async e=>{e.preventDefault();
+ const go=$('k-go');go.disabled=true;
+ try{
+  let text=$('k-text').value.trim();const f=$('k-file').files[0];
+  if(f){busy($('k-busy'),'Lecture du fichier…');text=(await readFile(f)).trim()}
+  if(text.length<40)throw{message:'Ajoute un fichier ou colle un texte un peu plus long.'};
+  const titre=$('k-titre').value.trim()||text.slice(0,50),type=$('k-type').value;
+  const SZ=38000,parts=[];for(let i=0;i<text.length&&parts.length<4;i+=SZ)parts.push(text.slice(i,i+SZ));
+  const acc={resume:[],idees:[],citations:[],metaphores:[]};
+  for(let i=0;i<parts.length;i++){
+   busy($('k-busy'),parts.length>1?`Claude analyse la partie ${i+1} sur ${parts.length}…`:'Claude analyse le document…');
+   const r=await ask(`Tu aides un coach professionnel à enrichir sa base de connaissances. Voici ${parts.length>1?`la partie ${i+1} sur ${parts.length} d'`:''}un document de type « ${type} » intitulé « ${titre} ».\n\nExtrais ce qui servira en séance de coaching. Réponds uniquement en JSON : {"resume":"5 phrases maximum","idees":["idées clés réutilisables en coaching, 10 maximum"],"citations":["phrases marquantes, courtes, 5 maximum"],"metaphores":[jusqu'à 6 objets {"titre":"...","univers":"un parmi : ${UNIVERS.join(', ')}","theme":"sujet de coaching","image":"la métaphore en 2 à 4 phrases, au tutoiement","question":"question ouverte à poser ensuite"}]}\nPour les métaphores : reprends celles du texte et propose-en d'autres inspirées de ses idées.\n\nDOCUMENT :\n${parts[i]}`);
+   if(r?.resume)acc.resume.push(r.resume);acc.idees.push(...(r?.idees||[]));acc.citations.push(...(r?.citations||[]));acc.metaphores.push(...(r?.metaphores||[]).filter(m=>m&&m.titre));
+  }
+  const src={id:uid(),titre,type,resume:acc.resume.join(' ').slice(0,2500),idees:acc.idees.slice(0,25),citations:acc.citations.slice(0,12),extrait:text.slice(0,12000),longueur:text.length,tronque:text.length>SZ*4,nbMetaphores:acc.metaphores.length};
+  save('sources',src);
+  for(const m of acc.metaphores)save('metaphors',{id:uid(),titre:m.titre,univers:UNIVERS.includes(m.univers)?m.univers:'Nature',theme:m.theme||'',texte:m.image,question:m.question||'',source:titre,uses:[],statut:'a_tester'});
+  $('k-form').reset();$('k-busy').innerHTML='';
+  toast(`Ajouté : ${acc.idees.length} idées, ${acc.metaphores.length} métaphores à tester`+(src.tronque?' (document long : seul le début a été analysé)':''));
+ }catch(err){$('k-busy').innerHTML=`<p class="note">${esc(err?.code?aiError(err):(err?.message||'Lecture impossible'))}</p>`}
+ go.disabled=false;
+};
+$('p-form').onsubmit=e=>{e.preventDefault();save('settings',{...profil(),style:$('p-style').value.trim()});toast('Approche enregistrée')};
+$('k-list').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.textContent!=='Confirmer'){b.textContent='Confirmer';return}del('sources',b.dataset.del)};
+function drawSources(){
+ const a=[...S.sources].sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));
+ $('k-list').innerHTML=a.length?a.map(s=>`<div class="card"><div class="split" style="margin:0"><span><span class="tag">${esc(s.type)}</span></span><button type="button" class="small ghost" data-del="${esc(s.id)}">Supprimer</button></div><h3 style="margin:0">${esc(s.titre)}</h3><p class="why">${esc(s.resume)}</p>
+  <details><summary>${(s.idees||[]).length} idées · ${(s.citations||[]).length} citations · ${s.nbMetaphores||0} métaphores</summary><ul class="ideas">${(s.idees||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${(s.citations||[]).map(x=>`<p class="q" style="margin:6px 0">${esc(x)}</p>`).join('')}</details></div>`).join(''):`<div class="empty"><h3>Rien pour l'instant</h3><p>Commence par un compte-rendu de séance ou une fiche de lecture.</p></div>`;
+ const p=$('p-style');if(document.activeElement!==p&&!p.dataset.touched)p.value=profil().style||'';
+}
+$('p-style').addEventListener('input',()=>$('p-style').dataset.touched=1);
+$('x-copy').onclick=()=>copyText(JSON.stringify({export:new Date().toLocaleString('fr-FR'),...S},null,1));
+
+/* ---------- BILAN ---------- */
+function barRows(el,groups){
+ const rows=Object.entries(groups).filter(([,g])=>g.n).sort((a,b)=>b[1].mo/b[1].n-a[1].mo/a[1].n);
+ el.innerHTML=rows.length?rows.map(([k,g])=>{const p=Math.round(100*g.mo/g.n);return`<div class="bar"><span>${esc(k)}</span><span class="track"><span class="fill" style="width:${p}%;display:block"></span></span><span>${p} % <span class="hint">(${g.mo}/${g.n})</span></span></div>`}).join(''):'<p class="note">Note tes premières séances pour voir apparaître les tendances.</p>';
+}
+function drawReport(){
+ const uses=S.metaphors.flatMap(m=>(m.uses||[]).map(u=>({...u,m})));
+ const mo=uses.filter(u=>u.r==='mouche').length;
+ const rate=uses.length?Math.round(100*mo/uses.length):null;
+ $('r-title').textContent=uses.length?`${rate} % de tes images ont fait mouche`:'Ce qui fait mouche';
+ $('r-figs').innerHTML=[[S.coachees.length,'coachés suivis'],[S.sessions.length,'séances notées'],[S.metaphors.length,'métaphores en bibliothèque'],[uses.length,'utilisations notées'],[rate==null?'–':rate+' %','de déclics',1]].map(([v,t,a])=>`<div class="fig${a?' acc':''}"><b>${esc(v)}</b><span>${t}</span></div>`).join('');
+ const by=f=>{const g={};for(const u of uses){const k=f(u)||'Sans thème';(g[k]??={n:0,mo:0}).n++;if(u.r==='mouche')g[k].mo++}return g};
+ barRows($('r-univ'),by(u=>u.m.univers));barRows($('r-theme'),by(u=>u.m.theme));
+ const top=S.metaphors.filter(m=>stats(m).mo).sort((a,b)=>stats(b).mo-stats(a).mo).slice(0,6);
+ $('r-top').innerHTML=top.length?top.map((m,i)=>metaCard(m,i,()=>'')).join(''):'<p class="note">Les images qui ont fait mouche apparaîtront ici.</p>';
+}
+
+/* ---------- navigation ---------- */
+const VIEWS=['atelier','coaches','seances','bibliotheque','base','bilan'];
+function route(){
+ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'atelier';
+ for(const x of VIEWS)$('v-'+x).hidden=x!==v;
+ document.querySelectorAll('#nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+v?'page':'false'));
+}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+function renderData(){
+ const opts=[...S.coachees].sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>[c.id,c.nom]);
+ fillSelect($('a-coachee'),opts,'Sans coaché précis');
+ drawCoachees();drawDetail();drawSessions();drawUsed();drawLibrary();drawSources();drawReport();
+}
+route();renderData();connect();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
